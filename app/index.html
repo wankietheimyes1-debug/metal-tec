@@ -1382,8 +1382,16 @@ function startListeners(){
     setSync(false);
     render();
   });
-  /* Cadastros que chegam do formulário público */
-  unsubIntakes = fbDb.collection("intakes").onSnapshot(function(snap){
+  /* Cadastros que chegam do formulário público.
+     Otimização: a escuta é limitada no servidor aos 100 cadastros mais
+     recentes (orderBy + limit), em vez de baixar a coleção inteira.
+     Não dá para filtrar com where("processed", "==", false): o formulário
+     grava os cadastros novos SEM o campo "processed" (ele só passa a
+     existir quando o cadastro é confirmado ou ignorado aqui no app, via
+     markIntake), e o Firestore não devolve documentos sem o campo num
+     filtro de igualdade — os cadastros novos sumiriam da lista. O filtro
+     de pendentes abaixo continua exatamente o mesmo, no cliente. */
+  unsubIntakes = fbDb.collection("intakes").orderBy("createdAt", "desc").limit(100).onSnapshot(function(snap){
     var fresh = 0;
     var freshData = [];
     pendingIntakes = [];
