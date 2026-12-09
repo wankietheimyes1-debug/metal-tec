@@ -285,6 +285,7 @@
     <div class="top-actions">
       <span class="sync-pill" id="syncPill" title="Estado da sincronização com a nuvem">Conectando…</span>
       <span class="user-email" id="userEmail"></span>
+      <button class="btn btn-sm" id="btnPush" type="button">🔔 Ativar notificações no celular</button>
       <button class="btn btn-sm" id="btnExport" type="button">⬇ Exportar dados</button>
       <button class="btn btn-sm" id="btnImport" type="button">⬆ Importar</button>
       <input type="file" id="fileImport" accept="application/json" hidden>
@@ -620,6 +621,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 (function(){
 "use strict";
@@ -649,6 +651,11 @@ var saveTimer = null;
 var unsubState = null, unsubIntakes = null;
 var pendingIntakes = [];
 var intakeSeen = {};
+/* Notificações push (FCM) — somente a chave pública VAPID fica no app */
+var VAPID_KEY = "BCJmrDCQLtgdT5uO5EkCnY6BKjEq2F3zrYpvjr4Fl7U7nqcQ9KED9zeBC3HV9RxLkHSEcqf0d6Hq1KndJVuVfjQ";
+var fbMessaging = null;
+var swRegistration = null;
+var pushAsked = false;
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function validState(s){
@@ -1378,12 +1385,13 @@ function startListeners(){
   /* Cadastros que chegam do formulário público */
   unsubIntakes = fbDb.collection("intakes").onSnapshot(function(snap){
     var fresh = 0;
+    var freshData = [];
     pendingIntakes = [];
     snap.forEach(function(doc){
       var d = doc.data() || {};
       if(d.processed === true || d.status === "importado" || d.status === "ignorado") return;
       pendingIntakes.push({ id: doc.id, data: d });
-      if(!intakeSeen[doc.id]){ intakeSeen[doc.id] = true; fresh++; }
+      if(!intakeSeen[doc.id]){ intakeSeen[doc.id] = true; fresh++; freshData.push(d); }
     });
     pendingIntakes.sort(function(a,b){
       var ta = a.data.createdAt && a.data.createdAt.toMillis ? a.data.createdAt.toMillis() : 0;
@@ -1391,7 +1399,12 @@ function startListeners(){
       return ta - tb;
     });
     renderIntakes();
-    if(fresh > 0 && remoteReady) toast("Novo cadastro recebido pelo formulário!");
+    if(fresh > 0 && remoteReady){
+      /* Aviso dentro do app, com nome do cliente e aparelho do cadastro mais recente */
+      var f0 = intakeFields(freshData[freshData.length - 1]);
+      var deviceTxt = (f0.deviceType + (f0.model ? " " + f0.model : "")).trim();
+      toast("📥 Novo cadastro — Metal TEC: " + (f0.name || "Cliente") + (deviceTxt ? " · " + deviceTxt : ""));
+    }
   }, function(err){
     console.warn("Erro ao ouvir a coleção intakes:", err);
   });
@@ -1419,6 +1432,103 @@ $("btnLogout").addEventListener("click", function(){
 });
 window.addEventListener("online", function(){ setSync(true); if(authorized) writeRemote(); });
 window.addEventListener("offline", function(){ setSync(false); });
+
+/* ================= Notificações push (Firebase Cloud Messaging) ================= */
+function updatePushButton(){
+  var b = $("btnPush"); if(!b) return;
+  if(!("Notification" in window)){ b.textContent = "🔔 Notificações não suportadas aqui"; return; }
+  if(Notification.permission === "granted"){ b.textContent = "🔔 Notificações ativadas neste aparelho"; }
+  else if(Notification.permission === "denied"){ b.textContent = "🔔 Notificações bloqueadas — libere nas configurações do navegador"; }
+  else { b.textContent = "🔔 Ativar notificações no celular"; }
+}
+function registerMessagingSW(){
+  if(swRegistration) return Promise.resolve(swRegistration);
+  if(!("serviceWorker" in navigator)) return Promise.resolve(null);
+  return navigator.serviceWorker.register("firebase-messaging-sw.js").then(function(reg){
+    swRegistration = reg;
+    return reg;
+  }).catch(function(err){
+    console.warn("Não foi possível registrar o service worker de notificações:", err);
+    return null;
+  });
+}
+function savePushToken(){
+  if(!fbMessaging || !fbDb || !authorized) return;
+  registerMessagingSW().then(function(reg){
+    var opts = { vapidKey: VAPID_KEY };
+    if(reg) opts.serviceWorkerRegistration = reg;
+    return fbMessaging.getToken(opts);
+  }).then(function(token){
+    if(!token) return;
+    var email = (fbAuth && fbAuth.currentUser && fbAuth.currentUser.email) || ALLOWED_EMAIL;
+    /* Um documento por dono (id = e-mail): se o token mudar, o mesmo documento é atualizado */
+    return fbDb.collection("pushTokens").doc(email).set({
+      token: token,
+      email: email,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  }).then(function(){
+    updatePushButton();
+  }).catch(function(err){
+    console.warn("Não foi possível obter/salvar o token de notificações:", err);
+  });
+}
+function enablePush(fromAuto){
+  if(!("Notification" in window) || !fbMessaging){
+    if(!fromAuto) toast("Este navegador não suporta notificações push.");
+    return;
+  }
+  if(Notification.permission === "granted"){ savePushToken(); updatePushButton(); return; }
+  if(Notification.permission === "denied"){
+    if(!fromAuto) toast("As notificações estão bloqueadas. Libere nas configurações do navegador para este site.");
+    updatePushButton();
+    return;
+  }
+  Notification.requestPermission().then(function(perm){
+    updatePushButton();
+    if(perm === "granted"){
+      savePushToken();
+      toast("Notificações ativadas! Você será avisado aqui quando chegar um cadastro novo.");
+    } else if(!fromAuto){
+      toast("Sem a permissão, o aviso de cadastro novo não aparece na barra do celular.");
+    }
+  }).catch(function(err){
+    console.warn("Pedido de permissão de notificações falhou:", err);
+    if(!fromAuto) toast("Não foi possível pedir a permissão agora. Tente de novo.");
+  });
+}
+$("btnPush").addEventListener("click", function(){ enablePush(false); });
+function initMessaging(){
+  try{
+    if(typeof firebase !== "undefined" && typeof firebase.messaging === "function"
+        && firebase.messaging.isSupported && firebase.messaging.isSupported()){
+      fbMessaging = firebase.messaging();
+      /* Push com o app aberto: mostra o aviso dentro do app também */
+      fbMessaging.onMessage(function(payload){
+        var n = (payload && payload.notification) || {};
+        var d = (payload && payload.data) || {};
+        var title = n.title || d.title || "Novo cadastro — Metal TEC";
+        var body = n.body || d.body || "";
+        toast(body ? (title + ": " + body) : title);
+      });
+    }
+  }catch(e){
+    console.warn("Firebase Messaging não pôde iniciar neste navegador:", e);
+    fbMessaging = null;
+  }
+  updatePushButton();
+}
+function maybeAskPush(){
+  /* Pede a permissão automaticamente uma única vez após o login */
+  if(pushAsked) return;
+  pushAsked = true;
+  setTimeout(function(){
+    if(!authorized) return;
+    updatePushButton();
+    if(("Notification" in window) && Notification.permission === "granted"){ savePushToken(); return; }
+    enablePush(true);
+  }, 1500);
+}
 
 /* ================= Cadastros do formulário (intakes) ================= */
 function pickField(d, keys){
@@ -1531,6 +1641,7 @@ function initFirebase(){
     fbApp = firebase.initializeApp(FIREBASE_CONFIG);
     fbAuth = firebase.auth();
     fbDb = firebase.firestore();
+    initMessaging();
   }catch(e){
     loginMsg("Erro ao iniciar o Firebase. Recarregue a página e tente de novo.", "err");
     console.warn("Erro ao iniciar o Firebase:", e);
@@ -1547,6 +1658,7 @@ function initFirebase(){
     if(user && user.email === ALLOWED_EMAIL){
       showApp(user);
       startListeners();
+      maybeAskPush();
     } else if(user){
       stopListeners();
       showLogin("Acesso negado: a conta " + (user.email || "") + " não tem permissão para ver os dados da Metal TEC. Entre com a conta do dono.", "err");
