@@ -358,10 +358,10 @@
             <div>A Metal TEC atende <strong>consoles</strong> e <strong>PCs / notebooks</strong>. Não trabalhamos com conserto de celular.</div>
           </div>
 
-          <form id="form" action="https://docs.google.com/forms/d/e/1FAIpQLScMXy28VqgjMh0il9w97RBFThh3Ec6u6PZFaBw5PuMfwj49Bg/formResponse" method="post" novalidate>
+          <form id="form" novalidate>
             <div class="field" id="f-nome">
               <label for="nome">Nome completo</label>
-              <input type="text" id="nome" name="entry.1374114003" autocomplete="name" placeholder="Ex.: Maria Silva" />
+              <input type="text" id="nome" name="nome" autocomplete="name" placeholder="Ex.: Maria Silva" />
               <p class="error-msg" id="e-nome">Informe seu nome completo para podermos te atender.</p>
             </div>
 
@@ -369,7 +369,7 @@
               <label for="telefone">Telefone / WhatsApp
                 <span class="hint">É só o seu contato, para retornarmos sobre o conserto.</span>
               </label>
-              <input type="tel" id="telefone" name="entry.333175895" autocomplete="tel" inputmode="tel" placeholder="Ex.: (11) 99999-9999" />
+              <input type="tel" id="telefone" name="telefone" autocomplete="tel" inputmode="tel" placeholder="Ex.: (11) 99999-9999" />
               <p class="error-msg" id="e-telefone">Informe um telefone válido com DDD.</p>
             </div>
 
@@ -378,7 +378,7 @@
               <div class="device-grid" role="radiogroup" aria-labelledby="aparelho-label">
                 <label>
                   <span class="device-opt">
-                    <input type="radio" name="entry.835579691" value="Console" />
+                    <input type="radio" name="aparelho" value="Console" />
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M6 9h12a4 4 0 0 1 4 4v1.5a3 3 0 0 1-5.4 1.8L15 14H9l-1.6 2.3A3 3 0 0 1 2 14.5V13a4 4 0 0 1 4-4z"/>
                       <path d="M7 12v3"/><path d="M5.5 13.5h3"/><circle cx="16.5" cy="12.5" r="0.6" fill="currentColor"/><circle cx="18.5" cy="14.5" r="0.6" fill="currentColor"/>
@@ -388,7 +388,7 @@
                 </label>
                 <label>
                   <span class="device-opt">
-                    <input type="radio" name="entry.835579691" value="PC / Notebook" />
+                    <input type="radio" name="aparelho" value="PC / Notebook" />
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20l-1.5-4h-17L2 19z"/>
                     </svg>
@@ -397,7 +397,7 @@
                 </label>
                 <label>
                   <span class="device-opt">
-                    <input type="radio" name="entry.835579691" value="Outro" id="radio-outro" />
+                    <input type="radio" name="aparelho" value="Outro" id="radio-outro" />
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/>
                     </svg>
@@ -418,12 +418,12 @@
               <label for="modelo">Qual aparelho é? <span style="font-weight:400;color:var(--ink-soft);">(modelo, se souber)</span>
                 <span class="hint">Ex.: PS4, Xbox Series S, notebook Dell Inspiron…</span>
               </label>
-              <input type="text" id="modelo" name="entry.1660879518" placeholder="Marca e modelo do aparelho" />
+              <input type="text" id="modelo" name="modelo" placeholder="Marca e modelo do aparelho" />
             </div>
 
             <div class="field" id="f-problema">
               <label for="problema">Qual é o problema?</label>
-              <textarea id="problema" name="entry.590684085" placeholder="Ex.: não liga, está esquentando muito, tela sem imagem…"></textarea>
+              <textarea id="problema" name="problema" placeholder="Ex.: não liga, está esquentando muito, tela sem imagem…"></textarea>
               <p class="error-msg" id="e-problema">Conte rapidinho o que está acontecendo com o aparelho.</p>
             </div>
 
@@ -431,7 +431,7 @@
               <label for="entrega">Dia da entrega do aparelho
                 <span class="hint">Escolha o dia em que você vai trazer o aparelho para a loja.</span>
               </label>
-              <input type="date" id="entrega" name="entry.27473732" />
+              <input type="date" id="entrega" name="entrega" />
               <span class="weekday" id="entrega-semana" aria-live="polite"></span>
               <p class="error-msg" id="e-entrega">Escolha o dia da entrega.</p>
             </div>
@@ -464,9 +464,27 @@
       <footer>Metal TEC — manutenção de consoles e PCs</footer>
     </div>
 
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script>
       (function () {
-        var GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScMXy28VqgjMh0il9w97RBFThh3Ec6u6PZFaBw5PuMfwj49Bg/formResponse";
+        var firebaseConfig = {
+          apiKey: "AIzaSyA4iW5OIIR8HtlhsExHedqnqrmu-9A-hgI",
+          authDomain: "metal-tec.firebaseapp.com",
+          projectId: "metal-tec",
+          storageBucket: "metal-tec.firebasestorage.app",
+          messagingSenderId: "1035807842833",
+          appId: "1:1035807842833:web:ab85bfd89ec238d219c7b0"
+        };
+        var db = null;
+        try {
+          if (typeof firebase !== "undefined") {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore();
+          }
+        } catch (err) {
+          db = null;
+        }
         var form = document.getElementById("form");
         var formArea = document.getElementById("form-area");
         var outroRadio = document.getElementById("radio-outro");
@@ -490,7 +508,7 @@
         entregaInput.min = hojeISO();
 
         function aparelhoSelecionado() {
-          var checked = form.querySelector('input[name="entry.835579691"]:checked');
+          var checked = form.querySelector('input[name="aparelho"]:checked');
           return checked ? checked.value : "";
         }
 
@@ -503,7 +521,7 @@
         }
 
         form.addEventListener("change", function (e) {
-          if (e.target.name === "entry.835579691") {
+          if (e.target.name === "aparelho") {
             outroWrap.classList.toggle("show", outroRadio.checked);
             if (outroRadio.checked) { outroDetalhe.focus(); }
             setInvalid("f-aparelho", "e-aparelho", false);
@@ -553,6 +571,43 @@
           return ok;
         }
 
+        function enviarParaFirestore(cadastro) {
+          if (db) {
+            var doc = {
+              name: cadastro.name,
+              phone: cadastro.phone,
+              deviceType: cadastro.deviceType,
+              device: cadastro.device,
+              problem: cadastro.problem,
+              dropoffDate: cadastro.dropoffDate,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            return db.collection("intakes").add(doc);
+          }
+          // Reserva: API REST do Firestore, caso o SDK não tenha carregado.
+          var url = "https://firestore.googleapis.com/v1/projects/" + firebaseConfig.projectId +
+            "/databases/(default)/documents/intakes?key=" + firebaseConfig.apiKey;
+          var corpo = {
+            fields: {
+              name: { stringValue: cadastro.name },
+              phone: { stringValue: cadastro.phone },
+              deviceType: { stringValue: cadastro.deviceType },
+              device: { stringValue: cadastro.device },
+              problem: { stringValue: cadastro.problem },
+              dropoffDate: { stringValue: cadastro.dropoffDate },
+              createdAt: { timestampValue: new Date().toISOString() }
+            }
+          };
+          return fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(corpo)
+          }).then(function (resp) {
+            if (!resp.ok) { throw new Error("Firestore respondeu " + resp.status); }
+            return resp;
+          });
+        }
+
         form.addEventListener("submit", function (e) {
           e.preventDefault();
           sendError.classList.remove("show");
@@ -574,23 +629,19 @@
           var problema = document.getElementById("problema").value.trim();
           var entrega = entregaInput.value;
 
-          var dados = new URLSearchParams();
-          dados.append("entry.1374114003", nome);
-          dados.append("entry.333175895", telefone);
-          dados.append("entry.835579691", aparelho);
-          dados.append("entry.1660879518", modeloValor);
-          dados.append("entry.590684085", problema);
-          dados.append("entry.27473732", entrega);
+          var cadastro = {
+            name: nome,
+            phone: telefone,
+            deviceType: aparelho,
+            device: modeloValor,
+            problem: problema,
+            dropoffDate: entrega
+          };
 
           submitBtn.disabled = true;
           submitLabel.textContent = "Enviando…";
 
-          fetch(GOOGLE_FORM_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: dados.toString()
-          }).then(function () {
+          enviarParaFirestore(cadastro).then(function () {
             var primeiroNome = nome.split(" ")[0];
             successText.textContent = "Obrigado, " + primeiroNome + "! Recebemos o cadastro do seu aparelho. A Metal TEC vai entrar em contato pelo telefone informado para confirmar os próximos passos.";
             var extenso = dataPorExtenso(entrega);
