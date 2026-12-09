@@ -732,6 +732,58 @@ function findClientByPhone(phone){
   return null;
 }
 
+/* ================= Segurança: texto puro, validação e limites =================
+   Todo texto que vem do usuário (ou do formulário público) é tratado como
+   texto puro: limpo de caracteres de controle, com tamanho máximo, validado
+   antes de salvar e sempre exibido com esc() — nunca como HTML ou código. */
+var LIMITS = { name:80, phone:32, model:80, text:1000, item:80 };
+var DEVICE_TYPES = ["Console","PC","Notebook","Outro"];
+function cleanText(v, max){
+  var s = String(v == null ? "" : v);
+  s = s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ");
+  s = s.replace(/[\u200B-\u200D\uFEFF]/g, "");
+  s = s.trim();
+  if(max && s.length > max) s = s.slice(0, max);
+  return s;
+}
+function validPhone(v){
+  var d = digits(v);
+  return d.length >= 10 && d.length <= 13;
+}
+function validDateISO(v){
+  if(v == null || v === "") return true; /* campo opcional */
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  var p = v.split("-"), y = +p[0], m = +p[1], d = +p[2];
+  if(y < 2000 || y > 2100) return false;
+  var dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+function validPrice(v){ return typeof v === "number" && isFinite(v) && v >= 0 && v <= 10000000; }
+function clampInt(v, min, max, fallback){
+  var n = parseInt(v, 10);
+  if(isNaN(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+/* Trava de envio: bloqueia toque/clique duplo e envios repetidos em seguida */
+var submitLocks = {};
+function guardSubmit(key, btn){
+  var now = Date.now();
+  if(submitLocks[key] && now - submitLocks[key] < 2000) return false;
+  submitLocks[key] = now;
+  if(btn){
+    btn.disabled = true;
+    setTimeout(function(){ btn.disabled = false; }, 1500);
+  }
+  return true;
+}
+/* Limite de tamanho também direto nos campos (defesa em profundidade) */
+[["cadNome",LIMITS.name],["cadFone",LIMITS.phone],["cadModelo",LIMITS.model],["cadProblema",LIMITS.text],
+ ["priceName",LIMITS.item],["stockName",LIMITS.item],["quoteCustomDesc",LIMITS.item],
+ ["editModelo",LIMITS.model],["editProblema",LIMITS.text],["editObs",LIMITS.text],
+ ["cliEditName",LIMITS.name],["cliEditPhone",LIMITS.phone]].forEach(function(pair){
+  var el = $(pair[0]); if(el) el.setAttribute("maxlength", String(pair[1]));
+});
+
 /* ================= Navegação ================= */
 function goto(view){
   ui.view = view;
@@ -914,12 +966,15 @@ function openEdit(o){
 }
 $("btnSaveEdit").addEventListener("click", function(){
   var o = orderById($("editId").value); if(!o) return;
-  o.deviceType = $("editTipo").value;
-  o.model = $("editModelo").value.trim();
-  o.problem = $("editProblema").value.trim();
-  o.deliveryDate = $("editEntrega").value || null;
-  o.warrantyDays = parseInt($("editGarantia").value,10) || 0;
-  o.notes = $("editObs").value.trim();
+  if(!guardSubmit("edit-os")) return;
+  var entrega = $("editEntrega").value || null;
+  if(!validDateISO(entrega)){ toast("Data de entrega inválida."); return; }
+  if(DEVICE_TYPES.indexOf($("editTipo").value) !== -1) o.deviceType = $("editTipo").value;
+  o.model = cleanText($("editModelo").value, LIMITS.model);
+  o.problem = cleanText($("editProblema").value, LIMITS.text);
+  o.deliveryDate = entrega;
+  o.warrantyDays = clampInt($("editGarantia").value, 0, 3650, 0);
+  o.notes = cleanText($("editObs").value, LIMITS.text);
   save();
   var dlg = $("dlgEdit"); if(dlg.close) dlg.close();
   render(); toast("OS nº " + o.number + " atualizada.");
@@ -928,12 +983,26 @@ $("btnSaveEdit").addEventListener("click", function(){
 /* ================= Cadastro de aparelho ================= */
 $("formCadastro").addEventListener("submit", function(ev){
   ev.preventDefault();
-  var nome = $("cadNome").value.trim();
-  var fone = $("cadFone").value.trim();
+  var btn = ev.target.querySelector('button[type="submit"]');
+  if(!guardSubmit("cadastro", btn)) return;
+  var nome = cleanText($("cadNome").value, LIMITS.name);
+  var fone = cleanText($("cadFone").value, LIMITS.phone);
   var tipo = $("cadTipo").value;
-  var modelo = $("cadModelo").value.trim();
-  var problema = $("cadProblema").value.trim();
+  var modelo = cleanText($("cadModelo").value, LIMITS.model);
+  var problema = cleanText($("cadProblema").value, LIMITS.text);
   if(!nome || !fone || !tipo || !modelo || !problema){ toast("Preencha nome, WhatsApp, tipo, modelo e problema."); return; }
+  if(DEVICE_TYPES.indexOf(tipo) === -1){ toast("Selecione o tipo de aparelho."); return; }
+  if(!validPhone(fone)){ toast("WhatsApp inválido: digite o número com DDD (ex.: 11 98765-4321)."); return; }
+  var entrega = $("cadEntrega").value || null;
+  if(!validDateISO(entrega)){ toast("Data de entrega inválida."); return; }
+  /* Anti-duplicidade: mesmo número + mesmo aparelho cadastrado há menos de
+     1 minuto é tratado como envio repetido e não cria outra OS. */
+  var agora = Date.now();
+  var duplicado = state.orders.some(function(o){
+    var c = clientById(o.clientId);
+    return c && digits(c.phone) === digits(fone) && o.deviceType === tipo && o.model === modelo && (agora - (o.createdAt || 0)) < 60000;
+  });
+  if(duplicado){ toast("Esse aparelho acabou de ser cadastrado para esse número. Veja em Ordens de serviço."); return; }
   var client = findClientByPhone(fone);
   if(!client){
     client = { id: uid(), name: nome, phone: fone, createdAt: Date.now() };
@@ -945,8 +1014,8 @@ $("formCadastro").addEventListener("submit", function(ev){
     id: uid(), number: state.nextNum++, clientId: client.id,
     deviceType: tipo, model: modelo, problem: problema,
     status: "Recebido", createdAt: Date.now(),
-    deliveryDate: $("cadEntrega").value || null,
-    warrantyDays: parseInt($("cadGarantia").value,10) || 0,
+    deliveryDate: entrega,
+    warrantyDays: clampInt($("cadGarantia").value, 0, 3650, 0),
     items: [], notes: "", deliveredAt: null, agendaStatus: "pendente"
   };
   state.orders.push(order);
@@ -1000,7 +1069,7 @@ function renderQuoteItems(o){
     wrap.querySelectorAll("[data-qty]").forEach(function(inp){
       inp.addEventListener("change", function(){
         var it = o.items[parseInt(inp.getAttribute("data-qty"),10)];
-        it.qty = Math.max(1, parseInt(inp.value,10)||1);
+        it.qty = clampInt(inp.value, 1, 999, 1);
         save(); renderQuoteItems(o); renderQuoteTotal(o);
       });
     });
@@ -1017,6 +1086,7 @@ function renderQuoteTotal(o){ $("quoteTotal").textContent = money(orderTotal(o))
 $("quoteOrder").addEventListener("change", function(){ ui.quoteOrderId = this.value; renderQuote(); });
 $("btnAddFromTable").addEventListener("click", function(){
   var o = orderById(ui.quoteOrderId); if(!o){ toast("Selecione uma OS primeiro."); return; }
+  if(!guardSubmit("quote-table", this)) return;
   var p = null;
   for(var i=0;i<state.prices.length;i++) if(state.prices[i].id === $("quoteFromTable").value) p = state.prices[i];
   if(!p){ toast("A tabela de preços está vazia. Cadastre um item abaixo."); return; }
@@ -1025,9 +1095,10 @@ $("btnAddFromTable").addEventListener("click", function(){
 });
 $("btnAddCustom").addEventListener("click", function(){
   var o = orderById(ui.quoteOrderId); if(!o){ toast("Selecione uma OS primeiro."); return; }
-  var desc = $("quoteCustomDesc").value.trim();
+  if(!guardSubmit("quote-custom", this)) return;
+  var desc = cleanText($("quoteCustomDesc").value, LIMITS.item);
   var price = parseFloat($("quoteCustomPrice").value);
-  if(!desc || isNaN(price)){ toast("Preencha a descrição e o preço do item avulso."); return; }
+  if(!desc || !validPrice(price)){ toast("Preencha a descrição e um preço válido do item avulso."); return; }
   o.items.push({ desc: desc, price: price, qty: 1, kind: $("quoteCustomKind").value });
   $("quoteCustomDesc").value = ""; $("quoteCustomPrice").value = "";
   save(); renderQuoteItems(o); toast("Item avulso adicionado.");
@@ -1065,9 +1136,10 @@ $("btnQuoteStatus").addEventListener("click", function(){
 });
 $("formPrice").addEventListener("submit", function(ev){
   ev.preventDefault();
-  var name = $("priceName").value.trim();
+  if(!guardSubmit("price")) return;
+  var name = cleanText($("priceName").value, LIMITS.item);
   var val = parseFloat($("priceValue").value);
-  if(!name || isNaN(val)){ toast("Preencha o nome e o preço."); return; }
+  if(!name || !validPrice(val)){ toast("Preencha o nome e um preço válido (R$ 0 ou mais)."); return; }
   state.prices.push({ id: uid(), name: name, price: val, kind: $("priceKind").value });
   save(); ev.target.reset(); renderQuote(); toast("Item adicionado à tabela de preços.");
 });
@@ -1131,9 +1203,10 @@ function renderClients(){
 $("btnCliCancel").addEventListener("click", function(){ var d = $("dlgClient"); if(d.close) d.close(); });
 $("btnCliSave").addEventListener("click", function(){
   var c = clientById($("cliEditId").value); if(!c) return;
-  var name = $("cliEditName").value.trim();
-  var phone = $("cliEditPhone").value.trim();
+  var name = cleanText($("cliEditName").value, LIMITS.name);
+  var phone = cleanText($("cliEditPhone").value, LIMITS.phone);
   if(!name || !phone){ toast("Nome e WhatsApp não podem ficar vazios."); return; }
+  if(!validPhone(phone)){ toast("WhatsApp inválido: digite o número com DDD."); return; }
   c.name = name; c.phone = phone;
   save();
   var d = $("dlgClient"); if(d.close) d.close();
@@ -1145,13 +1218,16 @@ $("osSearch").addEventListener("input", function(){ ui.osSearch = this.value; re
 /* ================= Estoque ================= */
 $("formStock").addEventListener("submit", function(ev){
   ev.preventDefault();
-  var name = $("stockName").value.trim();
+  if(!guardSubmit("stock")) return;
+  var name = cleanText($("stockName").value, LIMITS.item);
   if(!name){ toast("Dê um nome para a peça."); return; }
+  var price = parseFloat($("stockPrice").value);
+  if($("stockPrice").value !== "" && !validPrice(price)){ toast("Preço de venda inválido."); return; }
   state.parts.push({
     id: uid(), name: name,
-    price: parseFloat($("stockPrice").value) || 0,
-    qty: parseInt($("stockQty").value,10) || 0,
-    minQty: parseInt($("stockMin").value,10) || 0
+    price: validPrice(price) ? price : 0,
+    qty: clampInt($("stockQty").value, 0, 100000, 0),
+    minQty: clampInt($("stockMin").value, 0, 100000, 0)
   });
   save(); ev.target.reset(); $("stockQty").value = 1; $("stockMin").value = 1;
   render(); toast("Peça adicionada ao estoque.");
@@ -1287,20 +1363,78 @@ $("btnExport").addEventListener("click", function(){
   toast("Cópia dos dados exportada.");
 });
 $("btnImport").addEventListener("click", function(){ $("fileImport").click(); });
+/* Upload do backup: só arquivo .json, tamanho máximo de 2 MB, e cada
+   registro importado é limpo e validado antes de entrar no estado —
+   nada do arquivo é exibido ou salvo sem passar pela validação. */
+var IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+function safeId(v){
+  var s = String(v == null ? "" : v);
+  return /^[A-Za-z0-9_-]{1,64}$/.test(s) ? s : uid();
+}
+function sanitizeImported(s){
+  function arr(v){ return Array.isArray(v) ? v.slice(0, 5000) : []; }
+  var out = { clients: [], orders: [], parts: [], prices: [], nextNum: 1 };
+  arr(s.clients).forEach(function(c){
+    if(!c || typeof c !== "object") return;
+    var name = cleanText(c.name, LIMITS.name), phone = cleanText(c.phone, LIMITS.phone);
+    if(!name && !phone) return;
+    out.clients.push({ id: safeId(c.id), name: name, phone: phone, createdAt: typeof c.createdAt === "number" ? c.createdAt : Date.now() });
+  });
+  arr(s.orders).forEach(function(o){
+    if(!o || typeof o !== "object") return;
+    var items = [];
+    arr(o.items).forEach(function(it){
+      if(!it || typeof it !== "object") return;
+      var price = Number(it.price);
+      items.push({ desc: cleanText(it.desc, LIMITS.item), price: validPrice(price) ? price : 0, qty: clampInt(it.qty, 1, 999, 1), kind: it.kind === "Peça" ? "Peça" : "Serviço" });
+    });
+    out.orders.push({
+      id: safeId(o.id),
+      number: clampInt(o.number, 1, 100000000, out.orders.length + 1),
+      clientId: safeId(o.clientId),
+      deviceType: DEVICE_TYPES.indexOf(o.deviceType) !== -1 ? o.deviceType : "Outro",
+      model: cleanText(o.model, LIMITS.model),
+      problem: cleanText(o.problem, LIMITS.text),
+      status: STATUSES.indexOf(o.status) !== -1 ? o.status : "Recebido",
+      createdAt: typeof o.createdAt === "number" ? o.createdAt : Date.now(),
+      deliveryDate: validDateISO(o.deliveryDate) ? (o.deliveryDate || null) : null,
+      warrantyDays: clampInt(o.warrantyDays, 0, 3650, 0),
+      items: items,
+      notes: cleanText(o.notes, LIMITS.text),
+      deliveredAt: typeof o.deliveredAt === "string" ? o.deliveredAt : null,
+      agendaStatus: ["pendente","confirmado","recusado"].indexOf(o.agendaStatus) !== -1 ? o.agendaStatus : "pendente"
+    });
+  });
+  arr(s.parts).forEach(function(p){
+    if(!p || typeof p !== "object") return;
+    var price = Number(p.price);
+    out.parts.push({ id: safeId(p.id), name: cleanText(p.name, LIMITS.item), price: validPrice(price) ? price : 0, qty: clampInt(p.qty, 0, 100000, 0), minQty: clampInt(p.minQty, 0, 100000, 0) });
+  });
+  arr(s.prices).forEach(function(p){
+    if(!p || typeof p !== "object") return;
+    var price = Number(p.price);
+    out.prices.push({ id: safeId(p.id), name: cleanText(p.name, LIMITS.item), price: validPrice(price) ? price : 0, kind: p.kind === "Peça" ? "Peça" : "Serviço" });
+  });
+  var maxNum = out.orders.reduce(function(a, o){ return Math.max(a, o.number || 0); }, 0);
+  out.nextNum = (typeof s.nextNum === "number" && isFinite(s.nextNum) && Math.floor(s.nextNum) > maxNum) ? Math.floor(s.nextNum) : maxNum + 1;
+  return out;
+}
 $("fileImport").addEventListener("change", function(){
   var f = this.files && this.files[0]; if(!f) return;
+  var reset = function(){ $("fileImport").value = ""; };
+  var isJson = /\.json$/i.test(f.name || "") || f.type === "application/json";
+  if(!isJson){ toast("Arquivo recusado: envie apenas o backup .json exportado pelo app."); reset(); return; }
+  if(f.size > IMPORT_MAX_BYTES){ toast("Arquivo recusado: o backup é grande demais (máximo de 2 MB)."); reset(); return; }
   var r = new FileReader();
   r.onload = function(){
     try{
       var s = JSON.parse(r.result);
       if(!s || !Array.isArray(s.clients) || !Array.isArray(s.orders)) throw new Error("formato");
-      s.parts = Array.isArray(s.parts) ? s.parts : [];
-      s.prices = Array.isArray(s.prices) ? s.prices : [];
-      s.nextNum = typeof s.nextNum === "number" ? s.nextNum : s.orders.length + 1;
-      state = s; save(); ui.quoteOrderId = null; render();
+      state = sanitizeImported(s);
+      save(); ui.quoteOrderId = null; render();
       toast("Dados importados com sucesso.");
     }catch(e){ toast("Arquivo inválido. Nada foi alterado."); }
-    $("fileImport").value = "";
+    reset();
   };
   r.readAsText(f);
 });
@@ -1587,13 +1721,18 @@ function normalizeDevice(t){
   return "Outro";
 }
 function intakeFields(d){
+  /* Dados do formulário público são a entrada menos confiável do app:
+     tudo passa por cleanText (texto puro, tamanho máximo) antes de exibir
+     ou salvar, e a data só é aceita se for uma data de verdade. */
+  var delivery = parseDelivery(pickField(d, ["entrega","deliveryDate","diaEntrega","dia_da_entrega","dataEntrega","Entrega"]));
+  if(!validDateISO(delivery)) delivery = null;
   return {
-    name: String(pickField(d, ["nome","name","cliente","Nome"]) || "").trim(),
-    phone: String(pickField(d, ["telefone","phone","whatsapp","fone","celular","Telefone","WhatsApp"]) || "").trim(),
+    name: cleanText(pickField(d, ["nome","name","cliente","Nome"]), LIMITS.name),
+    phone: cleanText(pickField(d, ["telefone","phone","whatsapp","fone","celular","Telefone","WhatsApp"]), LIMITS.phone),
     deviceType: normalizeDevice(pickField(d, ["aparelho","tipo","deviceType","device","Aparelho"])),
-    model: String(pickField(d, ["modelo","model","Modelo"]) || "").trim(),
-    problem: String(pickField(d, ["problema","problem","defeito","Problema"]) || "").trim(),
-    deliveryDate: parseDelivery(pickField(d, ["entrega","deliveryDate","diaEntrega","dia_da_entrega","dataEntrega","Entrega"]))
+    model: cleanText(pickField(d, ["modelo","model","Modelo"]), LIMITS.model),
+    problem: cleanText(pickField(d, ["problema","problem","defeito","Problema"]), LIMITS.text),
+    deliveryDate: delivery
   };
 }
 function renderIntakes(){
@@ -1630,8 +1769,18 @@ function confirmIntake(id){
   var it = null;
   pendingIntakes.forEach(function(x){ if(x.id === id) it = x; });
   if(!it) return;
+  if(!guardSubmit("intake-" + id)) return; /* bloqueia toque duplo no confirmar */
   var f = intakeFields(it.data);
   if(!f.name || !f.phone){ toast("Esse cadastro está sem nome ou sem WhatsApp. Complete pelo cadastro manual."); return; }
+  if(!validPhone(f.phone)){ toast("O WhatsApp desse cadastro parece inválido. Confira o número ou cadastre manualmente pela aba + Novo aparelho."); return; }
+  /* Limite anti-spam do formulário público: mesmo número + mesmo aparelho
+     com OS criada há menos de 10 minutos é tratado como cadastro repetido
+     e não abre outra OS (protege o banco de cadastros inflados). */
+  var recent = state.orders.some(function(o){
+    var c = clientById(o.clientId);
+    return c && digits(c.phone) === digits(f.phone) && o.deviceType === f.deviceType && o.model === (f.model || "—") && (Date.now() - (o.createdAt || 0)) < 10 * 60 * 1000;
+  });
+  if(recent){ toast("Já existe uma OS recente para esse número e aparelho — provável cadastro duplicado do formulário. Se for outro aparelho, cadastre pela aba + Novo aparelho."); return; }
   var client = findClientByPhone(f.phone);
   if(!client){
     client = { id: uid(), name: f.name, phone: f.phone, createdAt: Date.now() };
