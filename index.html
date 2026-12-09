@@ -540,6 +540,13 @@
           document.getElementById(errId).classList.toggle("show", invalid);
         }
 
+        function cleanText(v, max) {
+          // Remove caracteres de controle/invisíveis e limita o tamanho (anti-XSS/injeção).
+          return String(v == null ? "" : v).replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\uFEFF]/g, "").trim().slice(0, max);
+        }
+
+        var enviando = false;
+
         function validar() {
           var ok = true;
           var nome = document.getElementById("nome").value.trim();
@@ -634,23 +641,36 @@
         form.addEventListener("submit", function (e) {
           e.preventDefault();
           sendError.classList.remove("show");
+          if (enviando) return; // trava contra duplo envio
           if (!validar()) {
             var firstInvalid = form.querySelector(".field.invalid input, .field.invalid textarea");
             if (firstInvalid) firstInvalid.focus();
             return;
           }
 
-          var nome = document.getElementById("nome").value.trim();
+          var nome = cleanText(document.getElementById("nome").value, 80);
           var telefone = document.getElementById("telefone").value.trim();
           var aparelho = aparelhoSelecionado();
-          var detalhe = outroDetalhe.value.trim();
-          var modelo = document.getElementById("modelo").value.trim();
+          var detalhe = cleanText(outroDetalhe.value, 80);
+          var modelo = cleanText(document.getElementById("modelo").value, 80);
           var modeloValor = modelo;
           if (outroRadio.checked && detalhe) {
             modeloValor = modelo ? detalhe + " — " + modelo : detalhe;
           }
-          var problema = document.getElementById("problema").value.trim();
+          var problema = cleanText(document.getElementById("problema").value, 500);
           var entrega = entregaInput.value;
+
+          // Bloqueia cadastro repetido do mesmo número + aparelho em menos de 10 minutos (anti-spam).
+          try {
+            var ultimo = JSON.parse(localStorage.getItem("metaltec_last_submit") || "null");
+            var telDigitos = telefone.replace(/\D/g, "");
+            if (ultimo && ultimo.phone === telDigitos && ultimo.deviceType === aparelho &&
+                ultimo.device === modeloValor && Date.now() - ultimo.ts < 10 * 60 * 1000) {
+              sendError.textContent = "Você já enviou um cadastro igual há pouco. Aguarde alguns minutos antes de enviar novamente.";
+              sendError.classList.add("show");
+              return;
+            }
+          } catch (err) { /* sem localStorage, segue o envio normal */ }
 
           var cadastro = {
             name: nome,
@@ -661,10 +681,16 @@
             dropoffDate: entrega
           };
 
+          enviando = true;
           submitBtn.disabled = true;
           submitLabel.textContent = "Enviando…";
 
           enviarParaFirestore(cadastro).then(function () {
+            try {
+              localStorage.setItem("metaltec_last_submit", JSON.stringify({
+                phone: telefone.replace(/\D/g, ""), deviceType: aparelho, device: modeloValor, ts: Date.now()
+              }));
+            } catch (err) { /* sem localStorage, segue normal */ }
             enviarParaGoogleForms(cadastro);
             var primeiroNome = nome.split(" ")[0];
             successText.textContent = "Obrigado, " + primeiroNome + "! Recebemos o cadastro do seu aparelho. A Metal TEC vai entrar em contato pelo telefone informado para confirmar os próximos passos.";
@@ -677,6 +703,7 @@
           }).catch(function () {
             sendError.classList.add("show");
           }).finally(function () {
+            enviando = false;
             submitBtn.disabled = false;
             submitLabel.textContent = "Enviar cadastro";
           });
