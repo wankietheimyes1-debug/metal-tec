@@ -218,11 +218,62 @@
   .mt8{margin-top:8px}.mt14{margin-top:14px}.mb0{margin-bottom:0}
   .client-card .os-mini{border-top:1px solid var(--line); padding:8px 0; font-size:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap}
   .client-card .os-mini:first-of-type{margin-top:10px}
+  /* ---------- Login ---------- */
+  .login-screen{min-height:100vh; display:grid; place-items:center; padding:28px 16px calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 28px)}
+  .login-card{width:min(94vw,420px); background:var(--panel); border:1px solid var(--line2); border-top:3px solid var(--orange); border-radius:18px; padding:30px 26px; text-align:center}
+  .login-card .brand-mark{width:58px; height:58px; font-size:27px; margin:0 auto 14px}
+  .login-card h1{font-size:34px; line-height:1}
+  .login-card h1 span{color:var(--orange2)}
+  .login-card .sub{color:var(--muted); font-size:14.5px; margin:8px 0 22px}
+  .btn-google{
+    width:100%; min-height:50px; background:#fff; color:#1F1F1F; border:1px solid #DADCE0;
+    border-radius:10px; font:600 15.5px "Barlow",sans-serif; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .btn-google:hover{background:#F1F5F9}
+  .btn-google:disabled{opacity:.6; cursor:wait}
+  .login-msg{margin-top:16px; font-size:14.5px; border-radius:10px; padding:11px 13px; text-align:left}
+  .login-msg.err{background:var(--red-soft); border:1px solid rgba(239,68,68,.55); color:#FECACA}
+  .login-msg.info{background:var(--panel2); border:1px solid var(--line2); color:var(--muted)}
+  .login-note{margin-top:18px; font-size:13px; color:var(--muted2)}
+  /* ---------- Sync / usuário ---------- */
+  .sync-pill{display:inline-flex; align-items:center; gap:7px; padding:6px 11px; border-radius:999px; font-size:12.5px; font-weight:700; background:var(--panel2); border:1px solid var(--line2); color:var(--muted)}
+  .sync-pill::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--amber)}
+  .sync-pill.on{color:#86EFAC} .sync-pill.on::before{background:var(--green)}
+  .sync-pill.off{color:#FCD34D} .sync-pill.off::before{background:var(--amber)}
+  .user-email{font-size:13px; color:var(--muted); font-weight:600; align-self:center; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  /* ---------- Novos cadastros (formulário) ---------- */
+  .intake-banner{
+    border:1.5px solid var(--orange); background:linear-gradient(160deg, rgba(234,88,12,.16), var(--panel) 70%);
+    border-radius:var(--radius); padding:16px; margin-bottom:16px;
+  }
+  .intake-banner h3{font-size:21px; color:#FDBA74; margin-bottom:4px}
+  .intake-banner .hint{margin-bottom:10px}
+  .intake-item{background:var(--bg2); border:1px solid var(--line2); border-radius:10px; padding:12px 14px; margin-top:10px}
+  .intake-item .who{font-weight:700; font-size:16px}
+  .intake-item .what{color:var(--muted); font-size:14px; margin-top:2px}
+  .intake-item .prob{font-size:14.5px; margin-top:6px}
+  .intake-item .acts{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
 </style>
 </head>
 <body>
 
-<header class="topbar">
+<!-- ============ LOGIN ============ -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="brand-mark">MT</div>
+    <h1>METAL <span>TEC</span></h1>
+    <p class="sub">Área restrita da assistência. Entre com a conta do dono para acessar ordens de serviço, clientes, estoque e agenda.</p>
+    <button class="btn-google" id="btnLogin" type="button">
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="login-msg info" id="loginMsg">Verificando login…</div>
+    <p class="login-note">Somente a conta autorizada do dono acessa os dados da Metal TEC.</p>
+  </div>
+</div>
+
+<header class="topbar" id="appHeader" hidden>
   <div class="topbar-inner">
     <div class="brand">
       <div class="brand-mark">MT</div>
@@ -232,14 +283,17 @@
       </div>
     </div>
     <div class="top-actions">
+      <span class="sync-pill" id="syncPill" title="Estado da sincronização com a nuvem">Conectando…</span>
+      <span class="user-email" id="userEmail"></span>
       <button class="btn btn-sm" id="btnExport" type="button">⬇ Exportar dados</button>
       <button class="btn btn-sm" id="btnImport" type="button">⬆ Importar</button>
       <input type="file" id="fileImport" accept="application/json" hidden>
+      <button class="btn btn-sm btn-danger" id="btnLogout" type="button">Sair</button>
     </div>
   </div>
 </header>
 
-<nav class="tabs-wrap" aria-label="Seções do aplicativo">
+<nav class="tabs-wrap" id="appNav" aria-label="Seções do aplicativo" hidden>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-view="dashboard" aria-selected="true">Início</button>
     <button class="tab" role="tab" data-view="ordens" aria-selected="false">Ordens de serviço <span class="dot" id="badgeOS" hidden>0</span></button>
@@ -251,7 +305,10 @@
   </div>
 </nav>
 
-<main>
+<main id="appMain" hidden>
+  <!-- ============ NOVOS CADASTROS DO FORMULÁRIO ============ -->
+  <div class="intake-banner" id="intakeBanner" hidden></div>
+
   <!-- ============ DASHBOARD ============ -->
   <section class="view active" id="view-dashboard">
     <div class="section-head">
@@ -498,9 +555,9 @@
   </section>
 </main>
 
-<footer class="appfoot">
+<footer class="appfoot" id="appFoot" hidden>
   Metal TEC — Consoles, PCs e Notebooks. Não trabalhamos com conserto de celular.<br>
-  Seus dados ficam salvos neste navegador. Exporte uma cópia de segurança de tempos em tempos.
+  Seus dados ficam salvos na nuvem (Firebase) e sincronizam entre celular e computador. Sem internet, o app mostra a última cópia guardada e sincroniza quando a conexão voltar. Exporte uma cópia de segurança de tempos em tempos.
 </footer>
 
 <!-- Modal: editar OS -->
@@ -560,26 +617,49 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (function(){
 "use strict";
-/* ================= Estado ================= */
+/* ================= Estado + Firebase ================= */
 var LS_KEY = "metaltec_app_v1";
+var ALLOWED_EMAIL = "wankietheimyes1@gmail.com";
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA4iW5OIIR8HtlhsExHedqnqrmu-9A-hgI",
+  authDomain: "metal-tec.firebaseapp.com",
+  projectId: "metal-tec",
+  storageBucket: "metal-tec.firebasestorage.app",
+  messagingSenderId: "1035807842833",
+  appId: "1:1035807842833:web:ab85bfd89ec238d219c7b0"
+};
+var STATE_DOC = "metaltec/state"; /* documento único com clientes, OS, estoque e preços */
 var STATUSES = ["Recebido","Diagnóstico","Orçamento enviado","Aprovado","Em reparo","Pronto","Entregue"];
 var STATUS_CLASS = {
   "Recebido":"st-recebido","Diagnóstico":"st-diagnostico","Orçamento enviado":"st-orcamento",
   "Aprovado":"st-aprovado","Em reparo":"st-reparo","Pronto":"st-pronto","Entregue":"st-entregue"
 };
-var state = load();
+var state = loadCache();
 var ui = { view:"dashboard", osFilter:"Todas", osSearch:"", clientSearch:"", agendaFilter:"pendentes", quoteOrderId:null };
+var fbApp = null, fbAuth = null, fbDb = null;
+var authorized = false;
+var remoteReady = false;
+var saveTimer = null;
+var unsubState = null, unsubIntakes = null;
+var pendingIntakes = [];
+var intakeSeen = {};
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
-function load(){
+function validState(s){
+  return s && Array.isArray(s.clients) && Array.isArray(s.orders) && Array.isArray(s.parts) && Array.isArray(s.prices);
+}
+function loadCache(){
   try{
     var raw = localStorage.getItem(LS_KEY);
     if(raw){
       var s = JSON.parse(raw);
-      if(s && Array.isArray(s.clients) && Array.isArray(s.orders) && Array.isArray(s.parts) && Array.isArray(s.prices)){
+      if(validState(s)){
         if(typeof s.nextNum !== "number") s.nextNum = s.orders.length + 1;
         return s;
       }
@@ -587,7 +667,29 @@ function load(){
   }catch(e){}
   return { clients:[], orders:[], parts:[], prices:[], nextNum:1 };
 }
-function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("Não foi possível salvar neste navegador."); } }
+function saveCache(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+function save(){
+  saveCache();
+  if(!fbDb || !authorized || !remoteReady) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeRemote, 350);
+}
+function writeRemote(){
+  if(!fbDb || !authorized) return;
+  fbDb.doc(STATE_DOC).set({
+    clients: state.clients, orders: state.orders, parts: state.parts,
+    prices: state.prices, nextNum: state.nextNum,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){ setSync(navigator.onLine !== false); }).catch(function(err){
+    setSync(false);
+    console.warn("Falha ao salvar no Firestore:", err);
+  });
+}
+function setSync(online){
+  var p = document.getElementById("syncPill"); if(!p) return;
+  if(online){ p.className = "sync-pill on"; p.textContent = "Sincronizado na nuvem"; }
+  else { p.className = "sync-pill off"; p.textContent = "Sem internet — mostrando dados guardados"; }
+}
 
 /* ================= Utilidades ================= */
 function $(id){ return document.getElementById(id); }
@@ -1157,6 +1259,7 @@ function renderBadges(){
   var bA = $("badgeAgenda"); bA.hidden = pend === 0; bA.textContent = pend;
 }
 function render(){
+  if(!authorized) return;
   renderBadges();
   if(ui.view === "dashboard") renderDashboard();
   if(ui.view === "ordens") renderOrders();
@@ -1211,7 +1314,251 @@ document.addEventListener("click", function(ev){
   }
 }, true);
 
-render();
+/* ================= Login (Firebase Auth) ================= */
+function loginMsg(text, kind){
+  var m = $("loginMsg"); if(!m) return;
+  m.hidden = !text;
+  m.textContent = text || "";
+  m.className = "login-msg " + (kind || "info");
+}
+function showLogin(msg, kind){
+  authorized = false;
+  $("loginScreen").hidden = false;
+  $("appHeader").hidden = true;
+  $("appNav").hidden = true;
+  $("appMain").hidden = true;
+  $("appFoot").hidden = true;
+  if(msg) loginMsg(msg, kind);
+}
+function showApp(user){
+  authorized = true;
+  $("loginScreen").hidden = true;
+  $("appHeader").hidden = false;
+  $("appNav").hidden = false;
+  $("appMain").hidden = false;
+  $("appFoot").hidden = false;
+  $("userEmail").textContent = user.email || "";
+  setSync(navigator.onLine !== false);
+  render();
+}
+function stopListeners(){
+  if(unsubState){ try{ unsubState(); }catch(e){} unsubState = null; }
+  if(unsubIntakes){ try{ unsubIntakes(); }catch(e){} unsubIntakes = null; }
+  remoteReady = false;
+  pendingIntakes = [];
+  var b = $("intakeBanner"); if(b){ b.hidden = true; b.innerHTML = ""; }
+}
+function startListeners(){
+  stopListeners();
+  /* Dados principais em tempo real */
+  unsubState = fbDb.doc(STATE_DOC).onSnapshot(function(snap){
+    setSync(!(snap.metadata && snap.metadata.fromCache) && navigator.onLine !== false);
+    if(snap.exists){
+      var d = snap.data() || {};
+      var remote = { clients: d.clients, orders: d.orders, parts: d.parts, prices: d.prices, nextNum: d.nextNum };
+      if(validState(remote)){
+        if(typeof remote.nextNum !== "number") remote.nextNum = remote.orders.length + 1;
+        var changed = JSON.stringify(remote) !== JSON.stringify(state);
+        state = remote;
+        saveCache();
+        remoteReady = true;
+        if(changed) render();
+        return;
+      }
+    }
+    /* Documento ainda não existe: sobe o que houver guardado neste aparelho */
+    remoteReady = true;
+    writeRemote();
+  }, function(err){
+    console.warn("Erro ao ouvir dados do Firestore:", err);
+    remoteReady = true; /* segue com o cache local */
+    setSync(false);
+    render();
+  });
+  /* Cadastros que chegam do formulário público */
+  unsubIntakes = fbDb.collection("intakes").onSnapshot(function(snap){
+    var fresh = 0;
+    pendingIntakes = [];
+    snap.forEach(function(doc){
+      var d = doc.data() || {};
+      if(d.processed === true || d.status === "importado" || d.status === "ignorado") return;
+      pendingIntakes.push({ id: doc.id, data: d });
+      if(!intakeSeen[doc.id]){ intakeSeen[doc.id] = true; fresh++; }
+    });
+    pendingIntakes.sort(function(a,b){
+      var ta = a.data.createdAt && a.data.createdAt.toMillis ? a.data.createdAt.toMillis() : 0;
+      var tb = b.data.createdAt && b.data.createdAt.toMillis ? b.data.createdAt.toMillis() : 0;
+      return ta - tb;
+    });
+    renderIntakes();
+    if(fresh > 0 && remoteReady) toast("Novo cadastro recebido pelo formulário!");
+  }, function(err){
+    console.warn("Erro ao ouvir a coleção intakes:", err);
+  });
+}
+$("btnLogin").addEventListener("click", function(){
+  if(!fbAuth){ loginMsg("O login ainda não carregou. Verifique sua internet e tente de novo.", "err"); return; }
+  var btn = $("btnLogin"); btn.disabled = true;
+  loginMsg("Abrindo o login do Google…", "info");
+  var provider = new firebase.auth.GoogleAuthProvider();
+  fbAuth.signInWithPopup(provider).catch(function(err){
+    btn.disabled = false;
+    if(err && (err.code === "auth/popup-blocked" || err.code === "auth/popup-closed-by-user" || err.code === "auth/operation-not-supported-in-this-environment")){
+      loginMsg("A janela de login foi bloqueada. Tentando de outro jeito…", "info");
+      fbAuth.signInWithRedirect(provider);
+    } else {
+      loginMsg("Não foi possível entrar agora. Tente novamente.", "err");
+      console.warn("Erro de login:", err);
+    }
+  });
+});
+$("btnLogout").addEventListener("click", function(){
+  stopListeners();
+  if(fbAuth) fbAuth.signOut();
+  showLogin("Você saiu. Entre de novo para acessar os dados da Metal TEC.", "info");
+});
+window.addEventListener("online", function(){ setSync(true); if(authorized) writeRemote(); });
+window.addEventListener("offline", function(){ setSync(false); });
+
+/* ================= Cadastros do formulário (intakes) ================= */
+function pickField(d, keys){
+  for(var i=0;i<keys.length;i++){ var v = d[keys[i]]; if(v != null && String(v).trim() !== "") return v; }
+  return "";
+}
+function parseDelivery(v){
+  if(!v) return null;
+  if(v && typeof v.toDate === "function"){ var dt = v.toDate(); return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0"); }
+  var s = String(v).trim();
+  var iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(iso) return iso[1]+"-"+iso[2]+"-"+iso[3];
+  var br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(br) return br[3]+"-"+String(br[2]).padStart(2,"0")+"-"+String(br[1]).padStart(2,"0");
+  var dm = s.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if(dm){
+    var now = new Date();
+    var cand = new Date(now.getFullYear(), parseInt(dm[2],10)-1, parseInt(dm[1],10));
+    if(cand < new Date(now.getFullYear(), now.getMonth(), now.getDate())) cand.setFullYear(now.getFullYear()+1);
+    return cand.getFullYear()+"-"+String(cand.getMonth()+1).padStart(2,"0")+"-"+String(cand.getDate()).padStart(2,"0");
+  }
+  return null;
+}
+function normalizeDevice(t){
+  var s = String(t||"").toLowerCase();
+  if(s.indexOf("console") !== -1 || s.indexOf("playstation") !== -1 || s.indexOf("xbox") !== -1 || s.indexOf("nintendo") !== -1) return "Console";
+  if(s.indexOf("notebook") !== -1 || s.indexOf("laptop") !== -1) return "Notebook";
+  if(s.indexOf("pc") !== -1 || s.indexOf("computador") !== -1 || s.indexOf("desktop") !== -1) return "PC";
+  return "Outro";
+}
+function intakeFields(d){
+  return {
+    name: String(pickField(d, ["nome","name","cliente","Nome"]) || "").trim(),
+    phone: String(pickField(d, ["telefone","phone","whatsapp","fone","celular","Telefone","WhatsApp"]) || "").trim(),
+    deviceType: normalizeDevice(pickField(d, ["aparelho","tipo","deviceType","device","Aparelho"])),
+    model: String(pickField(d, ["modelo","model","Modelo"]) || "").trim(),
+    problem: String(pickField(d, ["problema","problem","defeito","Problema"]) || "").trim(),
+    deliveryDate: parseDelivery(pickField(d, ["entrega","deliveryDate","diaEntrega","dia_da_entrega","dataEntrega","Entrega"]))
+  };
+}
+function renderIntakes(){
+  var wrap = $("intakeBanner");
+  if(!pendingIntakes.length){ wrap.hidden = true; wrap.innerHTML = ""; return; }
+  wrap.hidden = false;
+  wrap.innerHTML = "<h3>📥 Novo cadastro" + (pendingIntakes.length > 1 ? "s" : "") + " do formulário (" + pendingIntakes.length + ")</h3>"
+    + '<p class="hint">Chegou pelo formulário público da Metal TEC. Ao confirmar, o cliente é criado (sem duplicar quem já tem o mesmo WhatsApp) e a OS abre sozinha com status Recebido.</p>'
+    + pendingIntakes.map(function(it){
+      var f = intakeFields(it.data);
+      return '<div class="intake-item"><div class="who">' + esc(f.name || "Sem nome") + (f.phone ? ' · <span style="color:var(--muted);font-weight:600">' + esc(f.phone) + '</span>' : '') + '</div>'
+        + '<div class="what">' + esc(f.deviceType) + (f.model ? ' · ' + esc(f.model) : '') + (f.deliveryDate ? ' · Entrega combinada: <b style="color:var(--text)">' + fmtDate(f.deliveryDate) + '</b>' : '') + '</div>'
+        + (f.problem ? '<div class="prob"><b>Problema:</b> ' + esc(f.problem) + '</div>' : '')
+        + '<div class="acts"><button class="btn btn-sm btn-primary" type="button" data-intake-ok="' + it.id + '">Confirmar — criar cliente e abrir OS</button>'
+        + '<button class="btn btn-sm" type="button" data-intake-no="' + it.id + '">Ignorar</button></div></div>';
+    }).join("");
+  wrap.querySelectorAll("[data-intake-ok]").forEach(function(b){
+    b.addEventListener("click", function(){ confirmIntake(b.getAttribute("data-intake-ok")); });
+  });
+  wrap.querySelectorAll("[data-intake-no]").forEach(function(b){
+    b.addEventListener("click", function(){ ignoreIntake(b.getAttribute("data-intake-no")); });
+  });
+}
+function markIntake(id, extra){
+  if(!fbDb) return;
+  var upd = { processed: true };
+  for(var k in extra) upd[k] = extra[k];
+  try{ upd.processedAt = firebase.firestore.FieldValue.serverTimestamp(); }catch(e){}
+  fbDb.collection("intakes").doc(id).set(upd, { merge: true }).catch(function(err){
+    console.warn("Não foi possível marcar o cadastro como processado:", err);
+  });
+}
+function confirmIntake(id){
+  var it = null;
+  pendingIntakes.forEach(function(x){ if(x.id === id) it = x; });
+  if(!it) return;
+  var f = intakeFields(it.data);
+  if(!f.name || !f.phone){ toast("Esse cadastro está sem nome ou sem WhatsApp. Complete pelo cadastro manual."); return; }
+  var client = findClientByPhone(f.phone);
+  if(!client){
+    client = { id: uid(), name: f.name, phone: f.phone, createdAt: Date.now() };
+    state.clients.push(client);
+  } else if(f.name && client.name !== f.name){
+    client.name = f.name;
+  }
+  var order = {
+    id: uid(), number: state.nextNum++, clientId: client.id,
+    deviceType: f.deviceType, model: f.model || "—", problem: f.problem || "Não informado",
+    status: "Recebido", createdAt: Date.now(),
+    deliveryDate: f.deliveryDate, warrantyDays: 90,
+    items: [], notes: "", deliveredAt: null, agendaStatus: "pendente"
+  };
+  state.orders.push(order);
+  save();
+  markIntake(id, { status: "importado", osNumber: order.number });
+  pendingIntakes = pendingIntakes.filter(function(x){ return x.id !== id; });
+  renderIntakes(); render();
+  toast("OS nº " + order.number + " criada para " + client.name + " a partir do formulário!");
+}
+function ignoreIntake(id){
+  markIntake(id, { status: "ignorado" });
+  pendingIntakes = pendingIntakes.filter(function(x){ return x.id !== id; });
+  renderIntakes();
+  toast("Cadastro ignorado.");
+}
+
+/* ================= Iniciar Firebase ================= */
+function initFirebase(){
+  if(typeof firebase === "undefined" || !firebase.initializeApp){
+    loginMsg("Não foi possível carregar o Firebase. Verifique sua conexão com a internet e recarregue a página.", "err");
+    return;
+  }
+  try{
+    fbApp = firebase.initializeApp(FIREBASE_CONFIG);
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+  }catch(e){
+    loginMsg("Erro ao iniciar o Firebase. Recarregue a página e tente de novo.", "err");
+    console.warn("Erro ao iniciar o Firebase:", e);
+    return;
+  }
+  /* Cache offline do Firestore: mostra os últimos dados sem internet e sincroniza ao voltar */
+  try{
+    var p = fbDb.enablePersistence({ synchronizeTabs: true });
+    if(p && p.catch) p.catch(function(){ /* outra aba aberta ou navegador sem suporte: segue sem cache extra */ });
+  }catch(e){}
+  try{ fbAuth.getRedirectResult().catch(function(){}); }catch(e){}
+  loginMsg("Entre com a conta do Google do dono da Metal TEC.", "info");
+  fbAuth.onAuthStateChanged(function(user){
+    if(user && user.email === ALLOWED_EMAIL){
+      showApp(user);
+      startListeners();
+    } else if(user){
+      stopListeners();
+      showLogin("Acesso negado: a conta " + (user.email || "") + " não tem permissão para ver os dados da Metal TEC. Entre com a conta do dono.", "err");
+      fbAuth.signOut();
+    } else {
+      stopListeners();
+      showLogin("Entre com a conta do Google do dono da Metal TEC.", "info");
+      var btn = $("btnLogin"); if(btn) btn.disabled = false;
+    }
+  });
+}
+initFirebase();
 })();
 </script>
 </body>
