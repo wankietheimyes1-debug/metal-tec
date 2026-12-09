@@ -608,6 +608,29 @@
           });
         }
 
+        // Envio extra, só para gerar a notificação de novo cadastro ao dono.
+        // Roda em segundo plano: qualquer falha aqui é ignorada e nunca
+        // desfaz nem atrapalha o cadastro já gravado no Firebase.
+        function enviarParaGoogleForms(cadastro) {
+          try {
+            var corpo = new URLSearchParams();
+            corpo.append("entry.1374114003", cadastro.name);
+            corpo.append("entry.333175895", cadastro.phone);
+            corpo.append("entry.835579691", cadastro.deviceType);
+            corpo.append("entry.1660879518", cadastro.device);
+            corpo.append("entry.590684085", cadastro.problem);
+            corpo.append("entry.27473732", cadastro.dropoffDate);
+            fetch("https://docs.google.com/forms/d/e/1FAIpQLScMXy28VqgjMh0il9w97RBFThh3Ec6u6PZFaBw5PuMfwj49Bg/formResponse", {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: corpo.toString()
+            }).catch(function () {});
+          } catch (err) {
+            // Ignorado de propósito: o envio principal é o do Firebase.
+          }
+        }
+
         form.addEventListener("submit", function (e) {
           e.preventDefault();
           sendError.classList.remove("show");
@@ -642,6 +665,7 @@
           submitLabel.textContent = "Enviando…";
 
           enviarParaFirestore(cadastro).then(function () {
+            enviarParaGoogleForms(cadastro);
             var primeiroNome = nome.split(" ")[0];
             successText.textContent = "Obrigado, " + primeiroNome + "! Recebemos o cadastro do seu aparelho. A Metal TEC vai entrar em contato pelo telefone informado para confirmar os próximos passos.";
             var extenso = dataPorExtenso(entrega);
