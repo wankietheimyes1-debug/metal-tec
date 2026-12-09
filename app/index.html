@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Metal TEC — Gestão da Assistência</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0B0D; --bg2:#101013; --panel:#17181C; --panel2:#1E1F24; --panel3:#24252B;
+    --line:#2B2C33; --line2:#3A3B44;
+    --text:#F5F5F4; --muted:#A8A29E; --muted2:#78716C;
+    --orange:#EA580C; --orange2:#F97316; --orange-soft:rgba(234,88,12,.14);
+    --green:#22C55E; --green-soft:rgba(34,197,94,.13);
+    --red:#EF4444; --red-soft:rgba(239,68,68,.13);
+    --amber:#F59E0B; --amber-soft:rgba(245,158,11,.13);
+    --blue:#38BDF8; --blue-soft:rgba(56,189,248,.13);
+    --violet:#A78BFA; --violet-soft:rgba(167,139,250,.13);
+    --radius:14px;
+    --bottom-padding:0px;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Barlow", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size:16px; line-height:1.45;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    -webkit-tap-highlight-color:transparent;
+  }
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:44px}
+  a{color:var(--orange2)}
+  h1,h2,h3{font-family:"Barlow Condensed","Barlow",sans-serif; letter-spacing:.02em; margin:0; text-transform:uppercase}
+  /* ---------- Header ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:40;
+    background:linear-gradient(180deg,#131316 0%, #0F0F11 100%);
+    border-bottom:2px solid var(--orange);
+  }
+  .topbar-inner{max-width:1120px; margin:0 auto; padding:14px 16px 12px; display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+  .brand{display:flex; align-items:center; gap:12px; min-width:0}
+  .brand-mark{
+    width:46px; height:46px; border-radius:10px; flex:0 0 auto;
+    background:var(--orange); color:#fff; display:grid; place-items:center;
+    font-family:"Barlow Condensed",sans-serif; font-weight:700; font-size:22px; letter-spacing:.03em;
+    box-shadow:0 6px 18px rgba(234,88,12,.35);
+  }
+  .brand h1{font-size:30px; line-height:.95; font-weight:700}
+  .brand h1 span{color:var(--orange2)}
+  .brand p{margin:2px 0 0; color:var(--muted); font-size:13px; font-weight:500}
+  .top-actions{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
+  .btn{
+    appearance:none; border:1px solid var(--line2); background:var(--panel2); color:var(--text);
+    border-radius:10px; padding:10px 14px; font:600 14px "Barlow",sans-serif; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;
+    transition:background .15s, border-color .15s, transform .05s;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn:hover{border-color:var(--orange); background:var(--panel3)}
+  .btn-primary{background:var(--orange); border-color:var(--orange); color:#fff}
+  .btn-primary:hover{background:#C2410C; border-color:#C2410C}
+  .btn-green{background:#15803D; border-color:#15803D; color:#fff}
+  .btn-green:hover{background:#166534; border-color:#166534}
+  .btn-danger{background:transparent; border-color:rgba(239,68,68,.5); color:#FCA5A5}
+  .btn-danger:hover{background:var(--red-soft); border-color:var(--red)}
+  .btn-sm{min-height:38px; padding:7px 11px; font-size:13px; border-radius:8px}
+  .btn-block{width:100%}
+  /* ---------- Tabs ---------- */
+  .tabs-wrap{max-width:1120px; margin:0 auto; padding:12px 16px 0}
+  .tabs{display:flex; flex-wrap:wrap; gap:8px}
+  .tab{
+    border:1px solid var(--line); background:var(--panel); color:var(--muted);
+    border-radius:999px; padding:9px 16px; font:600 14.5px "Barlow",sans-serif; cursor:pointer;
+    display:inline-flex; align-items:center; gap:7px; min-height:44px;
+  }
+  .tab[aria-selected="true"]{background:var(--orange); border-color:var(--orange); color:#fff}
+  .tab .dot{min-width:20px; height:20px; padding:0 5px; border-radius:999px; background:var(--red); color:#fff; font-size:11.5px; font-weight:700; display:inline-grid; place-items:center}
+  .tab[aria-selected="true"] .dot{background:#fff; color:var(--orange)}
+  /* ---------- Layout ---------- */
+  main{max-width:1120px; margin:0 auto; padding:18px 16px 48px}
+  .view{display:none}
+  .view.active{display:block; animation:fade .18s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+  @media (prefers-reduced-motion: reduce){ .view.active{animation:none} html{scroll-behavior:auto} }
+  .section-head{display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:6px 0 14px}
+  .section-head h2{font-size:26px; font-weight:700}
+  .section-head p{margin:2px 0 0; color:var(--muted); font-size:14px; text-transform:none; font-family:"Barlow",sans-serif; letter-spacing:0}
+  /* ---------- Cards & grids ---------- */
+  .grid{display:grid; gap:12px}
+  .grid-stats{grid-template-columns:repeat(2,1fr)}
+  @media(min-width:720px){ .grid-stats{grid-template-columns:repeat(4,1fr)} }
+  .grid-2{grid-template-columns:1fr}
+  @media(min-width:860px){ .grid-2{grid-template-columns:1fr 1fr} }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px}
+  .card h3{font-size:19px; margin-bottom:8px}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px}
+  .stat .num{font-family:"Barlow Condensed",sans-serif; font-size:36px; font-weight:700; line-height:1}
+  .stat .lbl{color:var(--muted); font-size:13.5px; font-weight:600; margin-top:4px}
+  .stat.orange{border-color:rgba(234,88,12,.55); background:linear-gradient(160deg, rgba(234,88,12,.16), var(--panel) 65%)}
+  .stat.orange .num{color:var(--orange2)}
+  .status-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px}
+  @media(min-width:720px){ .status-grid{grid-template-columns:repeat(4,1fr)} }
+  .status-cell{border:1px solid var(--line); background:var(--panel2); border-radius:12px; padding:12px 14px; text-align:left; cursor:pointer; color:var(--text); font-family:"Barlow",sans-serif}
+  .status-cell:hover{border-color:var(--orange)}
+  .status-cell .n{font-family:"Barlow Condensed",sans-serif; font-size:30px; font-weight:700; line-height:1}
+  .status-cell .t{font-size:13px; font-weight:600; color:var(--muted); margin-top:3px}
+  /* ---------- Pills ---------- */
+  .pill{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700; white-space:nowrap}
+  .pill::before{content:""; width:7px; height:7px; border-radius:50%; background:currentColor}
+  .st-recebido{background:var(--blue-soft); color:#7DD3FC}
+  .st-diagnostico{background:var(--violet-soft); color:#C4B5FD}
+  .st-orcamento{background:var(--amber-soft); color:#FCD34D}
+  .st-aprovado{background:rgba(45,212,191,.13); color:#5EEAD4}
+  .st-reparo{background:var(--orange-soft); color:#FDBA74}
+  .st-pronto{background:var(--green-soft); color:#86EFAC}
+  .st-entregue{background:rgba(168,162,158,.15); color:#D6D3D1}
+  .pill-warn{background:var(--red-soft); color:#FCA5A5}
+  .pill-ok{background:var(--green-soft); color:#86EFAC}
+  .pill-wait{background:var(--amber-soft); color:#FCD34D}
+  .pill-plain{background:var(--panel3); color:var(--muted)}
+  .pill-plain::before{display:none}
+  /* ---------- Lists ---------- */
+  .list{display:grid; gap:12px}
+  .os-card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px}
+  .os-top{display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap}
+  .os-num{font-family:"Barlow Condensed",sans-serif; font-size:24px; font-weight:700; color:var(--orange2); line-height:1}
+  .os-title{font-weight:700; font-size:17px}
+  .os-meta{color:var(--muted); font-size:13.5px; margin-top:2px}
+  .os-problem{margin:10px 0 0; background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14.5px}
+  .os-foot{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center}
+  .os-foot .spacer{flex:1}
+  .kv{display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:10px; font-size:13.5px; color:var(--muted)}
+  .kv b{color:var(--text); font-weight:600}
+  .total-big{font-family:"Barlow Condensed",sans-serif; font-size:24px; font-weight:700; color:var(--orange2)}
+  select.status-select{
+    background:var(--panel2); color:var(--text); border:1px solid var(--line2); border-radius:9px;
+    padding:8px 10px; font:600 13.5px "Barlow",sans-serif; max-width:100%;
+  }
+  /* ---------- Forms ---------- */
+  label.f{display:block; margin-bottom:12px}
+  label.f > span{display:block; font-size:13.5px; font-weight:600; color:var(--muted); margin-bottom:6px}
+  label.f > span b{color:var(--orange2)}
+  input[type="text"],input[type="tel"],input[type="number"],input[type="date"],textarea,select.inp{
+    width:100%; background:var(--bg2); border:1px solid var(--line2); color:var(--text);
+    border-radius:10px; padding:11px 12px; font:500 15.5px "Barlow",sans-serif; outline:none;
+  }
+  input:focus,textarea:focus,select.inp:focus{border-color:var(--orange); box-shadow:0 0 0 3px rgba(234,88,12,.22)}
+  textarea{resize:vertical; min-height:74px}
+  .form-grid{display:grid; gap:0 14px; grid-template-columns:1fr}
+  @media(min-width:680px){ .form-grid{grid-template-columns:1fr 1fr} .span2{grid-column:span 2} }
+  .hint{font-size:13px; color:var(--muted); margin-top:4px}
+  .notice{
+    border:1px solid rgba(234,88,12,.5); background:var(--orange-soft); border-radius:12px;
+    padding:12px 14px; font-size:14.5px; margin-bottom:16px; display:flex; gap:10px; align-items:flex-start;
+  }
+  .notice strong{color:#FDBA74}
+  /* ---------- Toolbar / search ---------- */
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px}
+  .toolbar .search{flex:1 1 200px}
+  .chip{
+    border:1px solid var(--line2); background:var(--panel); color:var(--muted); border-radius:999px;
+    padding:8px 13px; font:600 13.5px "Barlow",sans-serif; cursor:pointer; min-height:40px;
+  }
+  .chip[aria-pressed="true"]{background:var(--orange); border-color:var(--orange); color:#fff}
+  /* ---------- Tables (quote items) ---------- */
+  .qtable{width:100%; border-collapse:collapse; font-size:14.5px}
+  .qtable th{text-align:left; color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; padding:8px 8px; border-bottom:1px solid var(--line)}
+  .qtable td{padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:middle}
+  .qtable .r{text-align:right}
+  .qty-inp{width:64px !important; padding:7px 8px !important; min-height:38px !important}
+  .icon-btn{
+    width:38px; height:38px; min-height:38px; border-radius:8px; border:1px solid var(--line2);
+    background:var(--panel2); color:var(--muted); cursor:pointer; font-size:16px; line-height:1;
+    display:inline-grid; place-items:center;
+  }
+  .icon-btn:hover{color:#fff; border-color:var(--red)}
+  /* ---------- Empty states ---------- */
+  .empty{
+    border:1.5px dashed var(--line2); border-radius:var(--radius); padding:30px 20px; text-align:center; color:var(--muted);
+  }
+  .empty .big{font-family:"Barlow Condensed",sans-serif; font-size:24px; color:var(--text); text-transform:uppercase; letter-spacing:.02em; margin-bottom:6px}
+  .empty p{margin:0 auto 14px; max-width:420px; font-size:14.5px}
+  /* ---------- Stock ---------- */
+  .stock-row{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .stock-row .info{flex:1 1 180px; min-width:0}
+  .stock-row .name{font-weight:700; font-size:16px}
+  .stock-row .sub{color:var(--muted); font-size:13px}
+  .qty-ctrl{display:flex; align-items:center; gap:6px}
+  .qty-ctrl .q{min-width:34px; text-align:center; font-family:"Barlow Condensed",sans-serif; font-size:22px; font-weight:700}
+  .low{border-color:rgba(239,68,68,.55) !important; background:linear-gradient(160deg, rgba(239,68,68,.08), var(--panel) 60%)}
+  /* ---------- Agenda ---------- */
+  .agenda-date{font-family:"Barlow Condensed",sans-serif; font-size:20px; font-weight:700; color:var(--orange2)}
+  .overdue{color:#FCA5A5 !important}
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed; left:50%; transform:translateX(-50%) translateY(20px); bottom:calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 18px);
+    background:#292524; color:#fff; border:1px solid var(--orange); border-radius:12px;
+    padding:12px 18px; font-weight:600; font-size:14.5px; opacity:0; pointer-events:none; transition:.25s; z-index:99;
+    max-width:min(92vw,480px); text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  /* ---------- Modal ---------- */
+  dialog{
+    background:var(--panel); color:var(--text); border:1px solid var(--line2); border-radius:16px;
+    padding:0; width:min(94vw,560px); max-height:88vh;
+  }
+  dialog::backdrop{background:rgba(0,0,0,.7)}
+  .modal-body{padding:20px}
+  .modal-body h3{font-size:22px; margin-bottom:12px}
+  footer.appfoot{max-width:1120px; margin:0 auto; padding:0 16px 30px; color:var(--muted2); font-size:13px; text-align:center}
+  .divider{height:1px; background:var(--line); margin:16px 0}
+  .row-flex{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .mt8{margin-top:8px}.mt14{margin-top:14px}.mb0{margin-bottom:0}
+  .client-card .os-mini{border-top:1px solid var(--line); padding:8px 0; font-size:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap}
+  .client-card .os-mini:first-of-type{margin-top:10px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">MT</div>
+      <div>
+        <h1>METAL <span>TEC</span></h1>
+        <p>Consoles • PCs • Notebooks — gestão da assistência</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-sm" id="btnExport" type="button">⬇ Exportar dados</button>
+      <button class="btn btn-sm" id="btnImport" type="button">⬆ Importar</button>
+      <input type="file" id="fileImport" accept="application/json" hidden>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs-wrap" aria-label="Seções do aplicativo">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="dashboard" aria-selected="true">Início</button>
+    <button class="tab" role="tab" data-view="ordens" aria-selected="false">Ordens de serviço <span class="dot" id="badgeOS" hidden>0</span></button>
+    <button class="tab" role="tab" data-view="cadastro" aria-selected="false">+ Novo aparelho</button>
+    <button class="tab" role="tab" data-view="orcamento" aria-selected="false">Orçamento</button>
+    <button class="tab" role="tab" data-view="clientes" aria-selected="false">Clientes</button>
+    <button class="tab" role="tab" data-view="estoque" aria-selected="false">Estoque <span class="dot" id="badgeStock" hidden>0</span></button>
+    <button class="tab" role="tab" data-view="agenda" aria-selected="false">Agenda <span class="dot" id="badgeAgenda" hidden>0</span></button>
+  </div>
+</nav>
+
+<main>
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view active" id="view-dashboard">
+    <div class="section-head">
+      <div>
+        <h2>Painel da oficina</h2>
+        <p id="dashDate"></p>
+      </div>
+      <button class="btn btn-primary" data-goto="cadastro" type="button">+ Cadastrar aparelho</button>
+    </div>
+
+    <div class="grid grid-stats">
+      <div class="stat orange"><div class="num" id="statMonth">R$ 0,00</div><div class="lbl">Recebido neste mês (OS entregues)</div></div>
+      <div class="stat"><div class="num" id="statOpen">0</div><div class="lbl">Ordens em aberto</div></div>
+      <div class="stat"><div class="num" id="statClients">0</div><div class="lbl">Clientes cadastrados</div></div>
+      <div class="stat"><div class="num" id="statToday">0</div><div class="lbl">Entregas para hoje</div></div>
+    </div>
+
+    <div class="card mt14">
+      <h3>Ordens por status</h3>
+      <div class="status-grid" id="statusGrid"></div>
+    </div>
+
+    <div class="grid grid-2 mt14">
+      <div class="card">
+        <h3>Próximas entregas</h3>
+        <div id="dashUpcoming"></div>
+      </div>
+      <div class="card">
+        <h3>Últimas ordens</h3>
+        <div id="dashRecent"></div>
+      </div>
+    </div>
+
+    <div class="card mt14" id="dashLowCard" hidden>
+      <h3 style="color:#FCA5A5">⚠ Estoque baixo</h3>
+      <div id="dashLow"></div>
+      <button class="btn btn-sm mt8" data-goto="estoque" type="button">Ver estoque</button>
+    </div>
+  </section>
+
+  <!-- ============ ORDENS ============ -->
+  <section class="view" id="view-ordens">
+    <div class="section-head">
+      <div>
+        <h2>Ordens de serviço</h2>
+        <p>Cada aparelho que entra gera uma OS numerada. Toque no status para avançar o serviço.</p>
+      </div>
+      <button class="btn btn-primary" data-goto="cadastro" type="button">+ Nova OS</button>
+    </div>
+    <div class="toolbar">
+      <input class="search" type="text" id="osSearch" placeholder="Buscar por nº da OS, cliente, aparelho ou problema…">
+    </div>
+    <div class="toolbar" id="osFilters" role="group" aria-label="Filtrar por status"></div>
+    <div class="list" id="osList"></div>
+  </section>
+
+  <!-- ============ CADASTRO ============ -->
+  <section class="view" id="view-cadastro">
+    <div class="section-head">
+      <div>
+        <h2>Cadastrar aparelho</h2>
+        <p>Ao salvar, o cliente é criado (ou reaproveitado) e a ordem de serviço abre automaticamente.</p>
+      </div>
+    </div>
+    <div class="notice">
+      <span aria-hidden="true">🛠️</span>
+      <div><strong>A Metal TEC não conserta celular.</strong> Trabalhamos com consoles, PCs, notebooks e outros eletrônicos. Se o aparelho for um celular, avise o cliente antes de cadastrar.</div>
+    </div>
+    <form class="card" id="formCadastro" novalidate>
+      <div class="form-grid">
+        <label class="f"><span>Nome do cliente <b>*</b></span>
+          <input type="text" id="cadNome" placeholder="Ex.: Carlos Silva" autocomplete="name" required>
+        </label>
+        <label class="f"><span>WhatsApp do cliente <b>*</b></span>
+          <input type="tel" id="cadFone" placeholder="Ex.: (11) 98765-4321" autocomplete="tel" required>
+          <span class="hint">Usado para o botão de WhatsApp e para reconhecer clientes que voltam.</span>
+        </label>
+        <label class="f"><span>Tipo de aparelho <b>*</b></span>
+          <select class="inp" id="cadTipo" required>
+            <option value="">Selecione…</option>
+            <option value="Console">Console</option>
+            <option value="PC">PC</option>
+            <option value="Notebook">Notebook</option>
+            <option value="Outro">Outro</option>
+          </select>
+        </label>
+        <label class="f"><span>Modelo <b>*</b></span>
+          <input type="text" id="cadModelo" placeholder="Ex.: PS5, Xbox Series S, Dell G15…" required>
+        </label>
+        <label class="f span2"><span>Problema relatado <b>*</b></span>
+          <textarea id="cadProblema" placeholder="Descreva o defeito: não liga, superaquece, tela quebrada…" required></textarea>
+        </label>
+        <label class="f"><span>Dia combinado para entrega</span>
+          <input type="date" id="cadEntrega">
+          <span class="hint">Aparece na Agenda para você confirmar com o cliente.</span>
+        </label>
+        <label class="f"><span>Garantia do serviço (dias)</span>
+          <input type="number" id="cadGarantia" min="0" step="1" value="90">
+        </label>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Salvar e abrir ordem de serviço</button>
+    </form>
+  </section>
+
+  <!-- ============ ORÇAMENTO ============ -->
+  <section class="view" id="view-orcamento">
+    <div class="section-head">
+      <div>
+        <h2>Orçamento</h2>
+        <p>Monte o orçamento da OS com serviços e peças da sua tabela de preços. O total é calculado sozinho.</p>
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>1 · Escolha a ordem de serviço</h3>
+        <label class="f"><span>Ordem de serviço</span>
+          <select class="inp" id="quoteOrder"></select>
+        </label>
+        <div id="quoteClientInfo"></div>
+        <div class="divider"></div>
+        <h3>2 · Adicionar item</h3>
+        <label class="f"><span>Da tabela de preços</span>
+          <select class="inp" id="quoteFromTable"></select>
+        </label>
+        <div class="row-flex">
+          <button class="btn" id="btnAddFromTable" type="button">Adicionar da tabela</button>
+        </div>
+        <div class="divider"></div>
+        <div class="form-grid">
+          <label class="f"><span>Item avulso — descrição</span>
+            <input type="text" id="quoteCustomDesc" placeholder="Ex.: Troca de pasta térmica">
+          </label>
+          <label class="f"><span>Preço (R$)</span>
+            <input type="number" id="quoteCustomPrice" min="0" step="0.01" placeholder="0,00">
+          </label>
+        </div>
+        <label class="f"><span>Tipo do item avulso</span>
+          <select class="inp" id="quoteCustomKind">
+            <option value="Serviço">Serviço (mão de obra)</option>
+            <option value="Peça">Peça</option>
+          </select>
+        </label>
+        <button class="btn" id="btnAddCustom" type="button">Adicionar item avulso</button>
+      </div>
+
+      <div class="card">
+        <h3>Itens do orçamento</h3>
+        <div id="quoteItemsWrap"></div>
+        <div class="divider"></div>
+        <div class="row-flex" style="justify-content:space-between">
+          <span style="font-weight:600; color:var(--muted)">Total do orçamento</span>
+          <span class="total-big" id="quoteTotal">R$ 0,00</span>
+        </div>
+        <div class="mt14 grid" style="gap:8px">
+          <button class="btn btn-green btn-block" id="btnQuoteWhats" type="button">Enviar orçamento por WhatsApp</button>
+          <button class="btn btn-block" id="btnQuoteStatus" type="button">Marcar como “Orçamento enviado”</button>
+        </div>
+        <p class="hint mt8">Ao enviar, a mensagem já vai com os itens, o total, o prazo de entrega e a garantia da OS.</p>
+      </div>
+    </div>
+
+    <div class="card mt14">
+      <h3>Tabela de preços</h3>
+      <p class="hint" style="margin-top:-4px">Cadastre seus serviços e peças com preço fixo para montar orçamentos em segundos.</p>
+      <form id="formPrice" class="mt14">
+        <div class="form-grid">
+          <label class="f"><span>Nome do serviço ou peça <b>*</b></span>
+            <input type="text" id="priceName" placeholder="Ex.: Limpeza completa + pasta térmica" required>
+          </label>
+          <label class="f"><span>Preço (R$) <b>*</b></span>
+            <input type="number" id="priceValue" min="0" step="0.01" placeholder="0,00" required>
+          </label>
+          <label class="f"><span>Tipo</span>
+            <select class="inp" id="priceKind">
+              <option value="Serviço">Serviço</option>
+              <option value="Peça">Peça</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn btn-primary" type="submit">Adicionar à tabela</button>
+      </form>
+      <div class="divider"></div>
+      <div id="priceList"></div>
+    </div>
+  </section>
+
+  <!-- ============ CLIENTES ============ -->
+  <section class="view" id="view-clientes">
+    <div class="section-head">
+      <div>
+        <h2>Clientes</h2>
+        <p>Clientes são criados automaticamente no cadastro do aparelho. Aqui fica o histórico de cada um.</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input class="search" type="text" id="clientSearch" placeholder="Buscar cliente por nome ou WhatsApp…">
+    </div>
+    <div class="list" id="clientList"></div>
+  </section>
+
+  <!-- ============ ESTOQUE ============ -->
+  <section class="view" id="view-estoque">
+    <div class="section-head">
+      <div>
+        <h2>Estoque de peças</h2>
+        <p>Quando a quantidade chega no mínimo que você definir, a peça aparece em alerta.</p>
+      </div>
+    </div>
+    <form class="card" id="formStock">
+      <h3>Adicionar peça</h3>
+      <div class="form-grid">
+        <label class="f"><span>Nome da peça <b>*</b></span>
+          <input type="text" id="stockName" placeholder="Ex.: Fonte PS4 12V, SSD 480GB…" required>
+        </label>
+        <label class="f"><span>Preço de venda (R$)</span>
+          <input type="number" id="stockPrice" min="0" step="0.01" placeholder="0,00">
+        </label>
+        <label class="f"><span>Quantidade em estoque</span>
+          <input type="number" id="stockQty" min="0" step="1" value="1">
+        </label>
+        <label class="f"><span>Alertar quando chegar em</span>
+          <input type="number" id="stockMin" min="0" step="1" value="1">
+        </label>
+      </div>
+      <button class="btn btn-primary" type="submit">Adicionar ao estoque</button>
+    </form>
+    <div class="list mt14" id="stockList"></div>
+  </section>
+
+  <!-- ============ AGENDA ============ -->
+  <section class="view" id="view-agenda">
+    <div class="section-head">
+      <div>
+        <h2>Agenda de entregas</h2>
+        <p>Entregas combinadas no cadastro do aparelho. Confirme ou recuse e avise o cliente no WhatsApp.</p>
+      </div>
+    </div>
+    <div class="toolbar" id="agendaFilters" role="group" aria-label="Filtrar agenda">
+      <button class="chip" data-agenda-filter="pendentes" aria-pressed="true" type="button">Pendentes</button>
+      <button class="chip" data-agenda-filter="confirmadas" aria-pressed="false" type="button">Confirmadas</button>
+      <button class="chip" data-agenda-filter="todas" aria-pressed="false" type="button">Todas</button>
+    </div>
+    <div class="list" id="agendaList"></div>
+  </section>
+</main>
+
+<footer class="appfoot">
+  Metal TEC — Consoles, PCs e Notebooks. Não trabalhamos com conserto de celular.<br>
+  Seus dados ficam salvos neste navegador. Exporte uma cópia de segurança de tempos em tempos.
+</footer>
+
+<!-- Modal: editar OS -->
+<dialog id="dlgEdit">
+  <form method="dialog" class="modal-body" id="formEdit">
+    <h3 id="editTitle">Editar OS</h3>
+    <input type="hidden" id="editId">
+    <div class="form-grid">
+      <label class="f"><span>Tipo de aparelho</span>
+        <select class="inp" id="editTipo">
+          <option value="Console">Console</option>
+          <option value="PC">PC</option>
+          <option value="Notebook">Notebook</option>
+          <option value="Outro">Outro</option>
+        </select>
+      </label>
+      <label class="f"><span>Modelo</span>
+        <input type="text" id="editModelo">
+      </label>
+      <label class="f span2"><span>Problema relatado</span>
+        <textarea id="editProblema"></textarea>
+      </label>
+      <label class="f"><span>Prazo / dia de entrega</span>
+        <input type="date" id="editEntrega">
+      </label>
+      <label class="f"><span>Garantia (dias)</span>
+        <input type="number" id="editGarantia" min="0" step="1">
+      </label>
+      <label class="f span2"><span>Observações internas</span>
+        <textarea id="editObs" placeholder="Diagnóstico, peças trocadas, observações…"></textarea>
+      </label>
+    </div>
+    <div class="row-flex" style="justify-content:flex-end">
+      <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveEdit" type="button">Salvar alterações</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modal: editar cliente -->
+<dialog id="dlgClient">
+  <div class="modal-body">
+    <h3>Editar cliente</h3>
+    <input type="hidden" id="cliEditId">
+    <label class="f"><span>Nome do cliente</span>
+      <input type="text" id="cliEditName">
+    </label>
+    <label class="f"><span>WhatsApp</span>
+      <input type="tel" id="cliEditPhone">
+    </label>
+    <div class="row-flex" style="justify-content:flex-end">
+      <button class="btn" id="btnCliCancel" type="button">Cancelar</button>
+      <button class="btn btn-primary" id="btnCliSave" type="button">Salvar</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+/* ================= Estado ================= */
+var LS_KEY = "metaltec_app_v1";
+var STATUSES = ["Recebido","Diagnóstico","Orçamento enviado","Aprovado","Em reparo","Pronto","Entregue"];
+var STATUS_CLASS = {
+  "Recebido":"st-recebido","Diagnóstico":"st-diagnostico","Orçamento enviado":"st-orcamento",
+  "Aprovado":"st-aprovado","Em reparo":"st-reparo","Pronto":"st-pronto","Entregue":"st-entregue"
+};
+var state = load();
+var ui = { view:"dashboard", osFilter:"Todas", osSearch:"", clientSearch:"", agendaFilter:"pendentes", quoteOrderId:null };
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function load(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      var s = JSON.parse(raw);
+      if(s && Array.isArray(s.clients) && Array.isArray(s.orders) && Array.isArray(s.parts) && Array.isArray(s.prices)){
+        if(typeof s.nextNum !== "number") s.nextNum = s.orders.length + 1;
+        return s;
+      }
+    }
+  }catch(e){}
+  return { clients:[], orders:[], parts:[], prices:[], nextNum:1 };
+}
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("Não foi possível salvar neste navegador."); } }
+
+/* ================= Utilidades ================= */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function money(v){ return (Number(v)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function digits(s){ return String(s||"").replace(/\D/g,""); }
+function waLink(phone, text){
+  var d = digits(phone);
+  if(d && d.length <= 11) d = "55" + d;
+  return "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : "");
+}
+function fmtDate(iso){
+  if(!iso) return "—";
+  var p = iso.split("-"); if(p.length!==3) return iso;
+  return p[2] + "/" + p[1] + "/" + p[0];
+}
+function todayISO(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function addDays(iso, days){
+  if(!iso) return null;
+  var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + (Number(days)||0));
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function clientById(id){ for(var i=0;i<state.clients.length;i++) if(state.clients[i].id===id) return state.clients[i]; return null; }
+function orderById(id){ for(var i=0;i<state.orders.length;i++) if(state.orders[i].id===id) return state.orders[i]; return null; }
+function orderTotal(o){ return (o.items||[]).reduce(function(a,it){ return a + (Number(it.price)||0)*(Number(it.qty)||1); }, 0); }
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+function findClientByPhone(phone){
+  var d = digits(phone); if(!d) return null;
+  for(var i=0;i<state.clients.length;i++){ if(digits(state.clients[i].phone) === d) return state.clients[i]; }
+  return null;
+}
+
+/* ================= Navegação ================= */
+function goto(view){
+  ui.view = view;
+  var tabs = document.querySelectorAll(".tab");
+  tabs.forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view")===view ? "true":"false"); });
+  document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("active", v.id === "view-"+view); });
+  render();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click", function(){ goto(t.getAttribute("data-view")); });
+});
+document.querySelectorAll("[data-goto]").forEach(function(b){
+  b.addEventListener("click", function(){ goto(b.getAttribute("data-goto")); });
+});
+
+/* ================= Dashboard ================= */
+function renderDashboard(){
+  var now = new Date();
+  $("dashDate").textContent = now.toLocaleDateString("pt-BR",{weekday:"long", day:"2-digit", month:"long", year:"numeric"});
+  var ym = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  var monthTotal = 0;
+  state.orders.forEach(function(o){
+    if(o.status==="Entregue" && o.deliveredAt && o.deliveredAt.slice(0,7)===ym) monthTotal += orderTotal(o);
+  });
+  $("statMonth").textContent = money(monthTotal);
+  $("statOpen").textContent = state.orders.filter(function(o){ return o.status!=="Entregue"; }).length;
+  $("statClients").textContent = state.clients.length;
+  var t = todayISO();
+  $("statToday").textContent = state.orders.filter(function(o){ return o.deliveryDate===t && o.status!=="Entregue"; }).length;
+
+  var grid = $("statusGrid"); grid.innerHTML = "";
+  STATUSES.forEach(function(st){
+    var n = state.orders.filter(function(o){ return o.status===st; }).length;
+    var b = document.createElement("button");
+    b.className = "status-cell"; b.type = "button";
+    b.innerHTML = '<div class="n">'+n+'</div><div class="t">'+esc(st)+'</div>';
+    b.addEventListener("click", function(){ ui.osFilter = st; goto("ordens"); });
+    grid.appendChild(b);
+  });
+  // célula "Todas"
+  var all = document.createElement("button");
+  all.className = "status-cell"; all.type = "button";
+  all.innerHTML = '<div class="n">'+state.orders.length+'</div><div class="t">Todas as ordens</div>';
+  all.addEventListener("click", function(){ ui.osFilter = "Todas"; goto("ordens"); });
+  grid.appendChild(all);
+
+  var upcoming = state.orders.filter(function(o){ return o.deliveryDate && o.status!=="Entregue"; })
+    .sort(function(a,b){ return a.deliveryDate < b.deliveryDate ? -1 : 1; }).slice(0,5);
+  $("dashUpcoming").innerHTML = upcoming.length ? upcoming.map(function(o){
+    var c = clientById(o.clientId);
+    var late = o.deliveryDate < t;
+    return '<div class="client-card"><div class="os-mini"><span><b>OS nº '+o.number+'</b> — '+esc(c?c.name:"Cliente")+' · '+esc(o.deviceType)+' '+esc(o.model)+'</span><span class="'+(late?"overdue":"")+'" style="font-weight:700">'+fmtDate(o.deliveryDate)+(late?" (atrasada)":"")+'</span></div></div>';
+  }).join("") : '<p class="hint mb0">Nenhuma entrega combinada por enquanto. As datas aparecem aqui quando você cadastra um aparelho com dia de entrega.</p>';
+
+  var recent = state.orders.slice().sort(function(a,b){ return b.createdAt - a.createdAt; }).slice(0,5);
+  $("dashRecent").innerHTML = recent.length ? recent.map(function(o){
+    var c = clientById(o.clientId);
+    return '<div class="client-card"><div class="os-mini"><span><b>OS nº '+o.number+'</b> — '+esc(c?c.name:"Cliente")+' · '+esc(o.deviceType)+' '+esc(o.model)+'</span><span class="pill '+STATUS_CLASS[o.status]+'">'+esc(o.status)+'</span></div></div>';
+  }).join("") : '<p class="hint mb0">Nenhuma ordem ainda. Cadastre o primeiro aparelho para começar.</p>';
+
+  var low = state.parts.filter(function(p){ return (Number(p.qty)||0) <= (Number(p.minQty)||0); });
+  $("dashLowCard").hidden = low.length === 0;
+  $("dashLow").innerHTML = low.map(function(p){
+    return '<div class="client-card"><div class="os-mini"><span><b>'+esc(p.name)+'</b></span><span class="pill pill-warn">'+(Number(p.qty)||0)+' em estoque</span></div></div>';
+  }).join("");
+}
+
+/* ================= Ordens de serviço ================= */
+function buildOsFilters(){
+  var wrap = $("osFilters"); wrap.innerHTML = "";
+  ["Todas"].concat(STATUSES).forEach(function(st){
+    var b = document.createElement("button");
+    b.className = "chip"; b.type = "button"; b.textContent = st;
+    b.setAttribute("aria-pressed", ui.osFilter===st ? "true":"false");
+    b.addEventListener("click", function(){ ui.osFilter = st; renderOrders(); });
+    wrap.appendChild(b);
+  });
+}
+function statusSelect(o){
+  var opts = STATUSES.map(function(st){ return '<option value="'+esc(st)+'"'+(o.status===st?" selected":"")+'>'+esc(st)+'</option>'; }).join("");
+  return '<select class="status-select" data-status-for="'+o.id+'" aria-label="Status da OS nº '+o.number+'">'+opts+'</select>';
+}
+function renderOrders(){
+  buildOsFilters();
+  var q = ui.osSearch.trim().toLowerCase();
+  var list = state.orders.slice().sort(function(a,b){ return b.number - a.number; }).filter(function(o){
+    if(ui.osFilter !== "Todas" && o.status !== ui.osFilter) return false;
+    if(!q) return true;
+    var c = clientById(o.clientId);
+    var hay = (o.number+" "+(c?c.name:"")+" "+(c?c.phone:"")+" "+o.deviceType+" "+o.model+" "+o.problem).toLowerCase();
+    return hay.indexOf(q) !== -1;
+  });
+  var wrap = $("osList");
+  if(!state.orders.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Nenhuma ordem de serviço</div><p>Quando um aparelho chegar na oficina, cadastre ele aqui — a OS é criada na hora, já numerada.</p><button class="btn btn-primary" type="button" onclick="document.querySelector(\'[data-view=cadastro]\').click()">Cadastrar primeiro aparelho</button></div>';
+    return;
+  }
+  if(!list.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Nada encontrado</div><p>Nenhuma ordem bate com esse filtro ou busca.</p></div>';
+    return;
+  }
+  wrap.innerHTML = list.map(function(o){
+    var c = clientById(o.clientId);
+    var total = orderTotal(o);
+    var warrantyTxt = "";
+    if(o.status==="Entregue" && o.deliveredAt){
+      var until = addDays(o.deliveredAt.slice(0,10), o.warrantyDays||0);
+      warrantyTxt = '<span>Garantia até <b>'+fmtDate(until)+'</b></span>';
+    } else if(o.warrantyDays){
+      warrantyTxt = '<span>Garantia <b>'+o.warrantyDays+' dias</b> após a entrega</span>';
+    }
+    var late = o.deliveryDate && o.deliveryDate < todayISO() && o.status!=="Entregue";
+    return '<article class="os-card">'
+      + '<div class="os-top"><div style="flex:1;min-width:180px"><div class="os-num">OS nº '+o.number+'</div>'
+      + '<div class="os-title">'+esc(o.deviceType)+' · '+esc(o.model)+'</div>'
+      + '<div class="os-meta">Cliente: <b style="color:var(--text)">'+esc(c?c.name:"—")+'</b>'+(c&&c.phone?' · '+esc(c.phone):'')+'</div></div>'
+      + '<span class="pill '+STATUS_CLASS[o.status]+'">'+esc(o.status)+'</span></div>'
+      + '<p class="os-problem"><b>Problema:</b> '+esc(o.problem)+'</p>'
+      + (o.notes ? '<p class="os-problem"><b>Obs.:</b> '+esc(o.notes)+'</p>' : '')
+      + '<div class="kv">'
+      + '<span>Entrada <b>'+new Date(o.createdAt).toLocaleDateString("pt-BR")+'</b></span>'
+      + '<span>Entrega '+(late?'style="color:#FCA5A5"':'')+'><b>'+fmtDate(o.deliveryDate)+'</b>'+(late?' (atrasada)':'')+'</span>'
+      + warrantyTxt
+      + '<span>Orçamento <b>'+money(total)+'</b> ('+(o.items||[]).length+' itens)</span>'
+      + '</div>'
+      + '<div class="os-foot">'
+      + statusSelect(o)
+      + '<button class="btn btn-sm" data-act="quote" data-id="'+o.id+'" type="button">Orçamento</button>'
+      + '<button class="btn btn-sm" data-act="edit" data-id="'+o.id+'" type="button">Editar</button>'
+      + '<span class="spacer"></span>'
+      + (c && c.phone ? '<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="'+waLink(c.phone, "Olá "+(c.name.split(" ")[0])+"! Aqui é da Metal TEC, sobre o seu "+o.deviceType+" "+o.model+" (OS nº "+o.number+"). Status atual: "+o.status+".")+'">WhatsApp</a>' : '')
+      + '<button class="btn btn-sm btn-danger" data-act="del" data-id="'+o.id+'" type="button">Excluir</button>'
+      + '</div></article>';
+  }).join("");
+  wrap.querySelectorAll("[data-status-for]").forEach(function(sel){
+    sel.addEventListener("change", function(){
+      var o = orderById(sel.getAttribute("data-status-for"));
+      if(!o) return;
+      o.status = sel.value;
+      if(o.status === "Entregue" && !o.deliveredAt) o.deliveredAt = new Date().toISOString();
+      if(o.status !== "Entregue") o.deliveredAt = null;
+      save(); render();
+      toast("OS nº " + o.number + " agora está: " + o.status);
+    });
+  });
+  wrap.querySelectorAll("[data-act]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var o = orderById(b.getAttribute("data-id")); if(!o) return;
+      var act = b.getAttribute("data-act");
+      if(act === "quote"){ ui.quoteOrderId = o.id; goto("orcamento"); }
+      if(act === "edit"){ openEdit(o); }
+      if(act === "del"){
+        if(okToDelete()){
+          state.orders = state.orders.filter(function(x){ return x.id !== o.id; });
+          save(); render(); toast("OS nº " + o.number + " excluída.");
+        }
+      }
+    });
+  });
+}
+function okToDelete(){
+  // A confirmação real acontece no primeiro toque (botão vira "Confirmar exclusão?");
+  // quando o segundo toque chega aqui, já está confirmado.
+  return true;
+}
+
+/* Editar OS */
+function openEdit(o){
+  $("editId").value = o.id;
+  $("editTitle").textContent = "Editar OS nº " + o.number;
+  $("editTipo").value = o.deviceType;
+  $("editModelo").value = o.model || "";
+  $("editProblema").value = o.problem || "";
+  $("editEntrega").value = o.deliveryDate || "";
+  $("editGarantia").value = o.warrantyDays != null ? o.warrantyDays : 90;
+  $("editObs").value = o.notes || "";
+  var dlg = $("dlgEdit");
+  if(typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open","");
+}
+$("btnSaveEdit").addEventListener("click", function(){
+  var o = orderById($("editId").value); if(!o) return;
+  o.deviceType = $("editTipo").value;
+  o.model = $("editModelo").value.trim();
+  o.problem = $("editProblema").value.trim();
+  o.deliveryDate = $("editEntrega").value || null;
+  o.warrantyDays = parseInt($("editGarantia").value,10) || 0;
+  o.notes = $("editObs").value.trim();
+  save();
+  var dlg = $("dlgEdit"); if(dlg.close) dlg.close();
+  render(); toast("OS nº " + o.number + " atualizada.");
+});
+
+/* ================= Cadastro de aparelho ================= */
+$("formCadastro").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var nome = $("cadNome").value.trim();
+  var fone = $("cadFone").value.trim();
+  var tipo = $("cadTipo").value;
+  var modelo = $("cadModelo").value.trim();
+  var problema = $("cadProblema").value.trim();
+  if(!nome || !fone || !tipo || !modelo || !problema){ toast("Preencha nome, WhatsApp, tipo, modelo e problema."); return; }
+  var client = findClientByPhone(fone);
+  if(!client){
+    client = { id: uid(), name: nome, phone: fone, createdAt: Date.now() };
+    state.clients.push(client);
+  } else if(client.name !== nome){
+    client.name = nome;
+  }
+  var order = {
+    id: uid(), number: state.nextNum++, clientId: client.id,
+    deviceType: tipo, model: modelo, problem: problema,
+    status: "Recebido", createdAt: Date.now(),
+    deliveryDate: $("cadEntrega").value || null,
+    warrantyDays: parseInt($("cadGarantia").value,10) || 0,
+    items: [], notes: "", deliveredAt: null, agendaStatus: "pendente"
+  };
+  state.orders.push(order);
+  save();
+  ev.target.reset(); $("cadGarantia").value = 90;
+  toast("OS nº " + order.number + " criada para " + client.name + "!");
+  ui.quoteOrderId = order.id;
+  ui.osFilter = "Todas";
+  goto("ordens");
+});
+
+/* ================= Orçamento + tabela de preços ================= */
+function renderQuote(){
+  var sel = $("quoteOrder");
+  var orders = state.orders.slice().sort(function(a,b){ return b.number - a.number; });
+  if(!orders.length){
+    sel.innerHTML = '<option value="">Nenhuma OS cadastrada</option>';
+    $("quoteClientInfo").innerHTML = '<p class="hint">Cadastre um aparelho primeiro para montar um orçamento.</p>';
+    $("quoteItemsWrap").innerHTML = "";
+    $("quoteTotal").textContent = money(0);
+  } else {
+    if(!ui.quoteOrderId || !orderById(ui.quoteOrderId)) ui.quoteOrderId = orders[0].id;
+    sel.innerHTML = orders.map(function(o){
+      var c = clientById(o.clientId);
+      return '<option value="'+o.id+'"'+(o.id===ui.quoteOrderId?" selected":"")+'>OS nº '+o.number+' — '+esc(o.deviceType)+' '+esc(o.model)+' ('+esc(c?c.name:"")+' ) · '+esc(o.status)+'</option>';
+    }).join("");
+    var o = orderById(ui.quoteOrderId);
+    var c = clientById(o.clientId);
+    $("quoteClientInfo").innerHTML = '<div class="kv"><span>Cliente <b>'+esc(c?c.name:"—")+'</b></span><span>Aparelho <b>'+esc(o.deviceType)+' '+esc(o.model)+'</b></span><span>Entrega <b>'+fmtDate(o.deliveryDate)+'</b></span><span>Garantia <b>'+(o.warrantyDays||0)+' dias</b></span></div>';
+    renderQuoteItems(o);
+  }
+  var tbl = $("quoteFromTable");
+  tbl.innerHTML = state.prices.length
+    ? state.prices.map(function(p){ return '<option value="'+p.id+'">'+esc(p.kind)+' — '+esc(p.name)+' · '+money(p.price)+'</option>'; }).join("")
+    : '<option value="">Tabela vazia — cadastre abaixo</option>';
+  renderPriceList();
+}
+function renderQuoteItems(o){
+  var wrap = $("quoteItemsWrap");
+  if(!(o.items||[]).length){
+    wrap.innerHTML = '<p class="hint mb0">Nenhum item ainda. Adicione serviços e peças ao lado para calcular o total.</p>';
+  } else {
+    var rows = o.items.map(function(it, idx){
+      return '<tr><td><b>'+esc(it.kind)+'</b><br>'+esc(it.desc)+'</td>'
+        + '<td class="r">'+money(it.price)+'</td>'
+        + '<td class="r"><input class="qty-inp" type="number" min="1" step="1" value="'+(it.qty||1)+'" data-qty="'+idx+'" aria-label="Quantidade"></td>'
+        + '<td class="r"><b>'+money((Number(it.price)||0)*(Number(it.qty)||1))+'</b></td>'
+        + '<td class="r"><button class="icon-btn" type="button" data-rm="'+idx+'" aria-label="Remover item">✕</button></td></tr>';
+    }).join("");
+    wrap.innerHTML = '<div style="overflow-x:auto"><table class="qtable"><thead><tr><th>Item</th><th class="r">Preço</th><th class="r">Qtd</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    wrap.querySelectorAll("[data-qty]").forEach(function(inp){
+      inp.addEventListener("change", function(){
+        var it = o.items[parseInt(inp.getAttribute("data-qty"),10)];
+        it.qty = Math.max(1, parseInt(inp.value,10)||1);
+        save(); renderQuoteItems(o); renderQuoteTotal(o);
+      });
+    });
+    wrap.querySelectorAll("[data-rm]").forEach(function(b){
+      b.addEventListener("click", function(){
+        o.items.splice(parseInt(b.getAttribute("data-rm"),10),1);
+        save(); renderQuoteItems(o); renderQuoteTotal(o);
+      });
+    });
+  }
+  renderQuoteTotal(o);
+}
+function renderQuoteTotal(o){ $("quoteTotal").textContent = money(orderTotal(o)); }
+$("quoteOrder").addEventListener("change", function(){ ui.quoteOrderId = this.value; renderQuote(); });
+$("btnAddFromTable").addEventListener("click", function(){
+  var o = orderById(ui.quoteOrderId); if(!o){ toast("Selecione uma OS primeiro."); return; }
+  var p = null;
+  for(var i=0;i<state.prices.length;i++) if(state.prices[i].id === $("quoteFromTable").value) p = state.prices[i];
+  if(!p){ toast("A tabela de preços está vazia. Cadastre um item abaixo."); return; }
+  o.items.push({ desc: p.name, price: Number(p.price)||0, qty: 1, kind: p.kind });
+  save(); renderQuoteItems(o); toast("Item adicionado ao orçamento.");
+});
+$("btnAddCustom").addEventListener("click", function(){
+  var o = orderById(ui.quoteOrderId); if(!o){ toast("Selecione uma OS primeiro."); return; }
+  var desc = $("quoteCustomDesc").value.trim();
+  var price = parseFloat($("quoteCustomPrice").value);
+  if(!desc || isNaN(price)){ toast("Preencha a descrição e o preço do item avulso."); return; }
+  o.items.push({ desc: desc, price: price, qty: 1, kind: $("quoteCustomKind").value });
+  $("quoteCustomDesc").value = ""; $("quoteCustomPrice").value = "";
+  save(); renderQuoteItems(o); toast("Item avulso adicionado.");
+});
+function quoteMessage(o){
+  var c = clientById(o.clientId);
+  var lines = [];
+  lines.push("Olá " + (c ? c.name.split(" ")[0] : "") + "! Aqui é da *Metal TEC* 🛠️");
+  lines.push("");
+  lines.push("*Orçamento — OS nº " + o.number + "*");
+  lines.push("Aparelho: " + o.deviceType + " " + o.model);
+  lines.push("Problema: " + o.problem);
+  lines.push("");
+  (o.items||[]).forEach(function(it){
+    lines.push("• " + it.kind + ": " + it.desc + " (" + (it.qty||1) + "x) — " + money((Number(it.price)||0)*(Number(it.qty)||1)));
+  });
+  lines.push("");
+  lines.push("*Total: " + money(orderTotal(o)) + "*");
+  if(o.deliveryDate) lines.push("Prazo de entrega: " + fmtDate(o.deliveryDate));
+  if(o.warrantyDays) lines.push("Garantia do serviço: " + o.warrantyDays + " dias");
+  lines.push("");
+  lines.push("Posso seguir com o reparo? Qualquer dúvida é só chamar!");
+  return lines.join("\n");
+}
+$("btnQuoteWhats").addEventListener("click", function(){
+  var o = orderById(ui.quoteOrderId); if(!o){ toast("Selecione uma OS primeiro."); return; }
+  if(!(o.items||[]).length){ toast("Adicione pelo menos um item ao orçamento."); return; }
+  var c = clientById(o.clientId);
+  if(!c || !c.phone){ toast("Cliente sem WhatsApp cadastrado."); return; }
+  window.open(waLink(c.phone, quoteMessage(o)), "_blank");
+});
+$("btnQuoteStatus").addEventListener("click", function(){
+  var o = orderById(ui.quoteOrderId); if(!o) return;
+  o.status = "Orçamento enviado"; save(); render(); toast("OS nº " + o.number + " marcada como Orçamento enviado.");
+});
+$("formPrice").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var name = $("priceName").value.trim();
+  var val = parseFloat($("priceValue").value);
+  if(!name || isNaN(val)){ toast("Preencha o nome e o preço."); return; }
+  state.prices.push({ id: uid(), name: name, price: val, kind: $("priceKind").value });
+  save(); ev.target.reset(); renderQuote(); toast("Item adicionado à tabela de preços.");
+});
+function renderPriceList(){
+  var wrap = $("priceList");
+  if(!state.prices.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Tabela vazia</div><p>Cadastre seus serviços mais comuns (limpeza, troca de tela, formatação…) e as peças que você vende, com o preço de cada um.</p></div>';
+    return;
+  }
+  wrap.innerHTML = state.prices.map(function(p){
+    return '<div class="client-card"><div class="os-mini"><span><span class="pill pill-plain">'+esc(p.kind)+'</span> <b>'+esc(p.name)+'</b></span><span><b>'+money(p.price)+'</b> &nbsp;<button class="btn btn-sm btn-danger" type="button" data-del-price="'+p.id+'">Excluir</button></span></div></div>';
+  }).join("");
+  wrap.querySelectorAll("[data-del-price]").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.prices = state.prices.filter(function(p){ return p.id !== b.getAttribute("data-del-price"); });
+      save(); renderQuote(); toast("Item removido da tabela.");
+    });
+  });
+}
+
+/* ================= Clientes ================= */
+function renderClients(){
+  var q = ui.clientSearch.trim().toLowerCase();
+  var list = state.clients.slice().sort(function(a,b){ return a.name.localeCompare(b.name); }).filter(function(c){
+    if(!q) return true;
+    return (c.name + " " + c.phone).toLowerCase().indexOf(q) !== -1;
+  });
+  var wrap = $("clientList");
+  if(!state.clients.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Nenhum cliente ainda</div><p>Os clientes aparecem aqui automaticamente quando você cadastra um aparelho.</p></div>';
+    return;
+  }
+  if(!list.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Nada encontrado</div><p>Nenhum cliente bate com essa busca.</p></div>';
+    return;
+  }
+  wrap.innerHTML = list.map(function(c){
+    var orders = state.orders.filter(function(o){ return o.clientId === c.id; }).sort(function(a,b){ return b.number - a.number; });
+    var totalSpent = orders.filter(function(o){ return o.status==="Entregue"; }).reduce(function(a,o){ return a + orderTotal(o); }, 0);
+    var hist = orders.length ? orders.map(function(o){
+      return '<div class="os-mini"><span><b>OS nº '+o.number+'</b> — '+esc(o.deviceType)+' '+esc(o.model)+'</span><span class="pill '+STATUS_CLASS[o.status]+'">'+esc(o.status)+'</span></div>';
+    }).join("") : '<p class="hint">Sem ordens ainda.</p>';
+    return '<article class="os-card client-card">'
+      + '<div class="os-top"><div style="flex:1;min-width:160px"><div class="os-title" style="font-size:19px">'+esc(c.name)+'</div>'
+      + '<div class="os-meta">'+esc(c.phone||"")+' · '+orders.length+' ordem(ns) · '+money(totalSpent)+' em serviços entregues</div></div>'
+      + (c.phone ? '<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="'+waLink(c.phone, "Olá "+c.name.split(" ")[0]+"! Aqui é da Metal TEC.")+'">WhatsApp</a>' : '')
+      + '<button class="btn btn-sm" data-edit-client="'+c.id+'" type="button">Editar</button>'
+      + '</div>' + hist + '</article>';
+  }).join("");
+  wrap.querySelectorAll("[data-edit-client]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var c = clientById(b.getAttribute("data-edit-client")); if(!c) return;
+      $("cliEditId").value = c.id;
+      $("cliEditName").value = c.name || "";
+      $("cliEditPhone").value = c.phone || "";
+      var dlg = $("dlgClient");
+      if(typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open","");
+    });
+  });
+}
+$("btnCliCancel").addEventListener("click", function(){ var d = $("dlgClient"); if(d.close) d.close(); });
+$("btnCliSave").addEventListener("click", function(){
+  var c = clientById($("cliEditId").value); if(!c) return;
+  var name = $("cliEditName").value.trim();
+  var phone = $("cliEditPhone").value.trim();
+  if(!name || !phone){ toast("Nome e WhatsApp não podem ficar vazios."); return; }
+  c.name = name; c.phone = phone;
+  save();
+  var d = $("dlgClient"); if(d.close) d.close();
+  render(); toast("Cliente atualizado.");
+});
+$("clientSearch").addEventListener("input", function(){ ui.clientSearch = this.value; renderClients(); });
+$("osSearch").addEventListener("input", function(){ ui.osSearch = this.value; renderOrders(); });
+
+/* ================= Estoque ================= */
+$("formStock").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var name = $("stockName").value.trim();
+  if(!name){ toast("Dê um nome para a peça."); return; }
+  state.parts.push({
+    id: uid(), name: name,
+    price: parseFloat($("stockPrice").value) || 0,
+    qty: parseInt($("stockQty").value,10) || 0,
+    minQty: parseInt($("stockMin").value,10) || 0
+  });
+  save(); ev.target.reset(); $("stockQty").value = 1; $("stockMin").value = 1;
+  render(); toast("Peça adicionada ao estoque.");
+});
+function renderStock(){
+  var wrap = $("stockList");
+  if(!state.parts.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Estoque vazio</div><p>Cadastre as peças que você guarda na oficina (fontes, telas, SSDs, controles…) para não ficar sem na hora do reparo.</p></div>';
+    return;
+  }
+  var sorted = state.parts.slice().sort(function(a,b){
+    var la = (a.qty <= a.minQty) ? 0 : 1, lb = (b.qty <= b.minQty) ? 0 : 1;
+    return la - lb || a.name.localeCompare(b.name);
+  });
+  wrap.innerHTML = sorted.map(function(p){
+    var low = (Number(p.qty)||0) <= (Number(p.minQty)||0);
+    return '<article class="os-card'+(low?" low":"")+'"><div class="stock-row">'
+      + '<div class="info"><div class="name">'+esc(p.name)+'</div>'
+      + '<div class="sub">'+(p.price ? "Venda: "+money(p.price)+" · " : "")+'mínimo: '+p.minQty+'</div></div>'
+      + (low ? '<span class="pill pill-warn">Estoque baixo</span>' : '<span class="pill pill-ok">OK</span>')
+      + '<div class="qty-ctrl"><button class="icon-btn" type="button" data-dec="'+p.id+'" aria-label="Diminuir">−</button><span class="q">'+p.qty+'</span><button class="icon-btn" type="button" data-inc="'+p.id+'" aria-label="Aumentar">+</button></div>'
+      + '<button class="btn btn-sm" type="button" data-to-price="'+p.id+'">Pôr na tabela</button>'
+      + '<button class="btn btn-sm btn-danger" type="button" data-del-part="'+p.id+'">Excluir</button>'
+      + '</div></article>';
+  }).join("");
+  wrap.querySelectorAll("[data-inc]").forEach(function(b){ b.addEventListener("click", function(){ changeQty(b.getAttribute("data-inc"), 1); }); });
+  wrap.querySelectorAll("[data-dec]").forEach(function(b){ b.addEventListener("click", function(){ changeQty(b.getAttribute("data-dec"), -1); }); });
+  wrap.querySelectorAll("[data-del-part]").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.parts = state.parts.filter(function(p){ return p.id !== b.getAttribute("data-del-part"); });
+      save(); render(); toast("Peça removida do estoque.");
+    });
+  });
+  wrap.querySelectorAll("[data-to-price]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var p = null; state.parts.forEach(function(x){ if(x.id===b.getAttribute("data-to-price")) p = x; });
+      if(!p) return;
+      state.prices.push({ id: uid(), name: p.name, price: Number(p.price)||0, kind: "Peça" });
+      save(); toast("“"+p.name+"” adicionado à tabela de preços.");
+    });
+  });
+}
+function changeQty(id, delta){
+  state.parts.forEach(function(p){ if(p.id===id) p.qty = Math.max(0, (Number(p.qty)||0) + delta); });
+  save(); render();
+}
+
+/* ================= Agenda ================= */
+document.querySelectorAll("[data-agenda-filter]").forEach(function(b){
+  b.addEventListener("click", function(){
+    ui.agendaFilter = b.getAttribute("data-agenda-filter");
+    document.querySelectorAll("[data-agenda-filter]").forEach(function(x){ x.setAttribute("aria-pressed", x===b ? "true":"false"); });
+    renderAgenda();
+  });
+});
+function renderAgenda(){
+  var wrap = $("agendaList");
+  var withDate = state.orders.filter(function(o){ return o.deliveryDate; })
+    .sort(function(a,b){ return a.deliveryDate < b.deliveryDate ? -1 : 1; });
+  var list = withDate.filter(function(o){
+    if(ui.agendaFilter === "pendentes") return (o.agendaStatus||"pendente") === "pendente" && o.status !== "Entregue";
+    if(ui.agendaFilter === "confirmadas") return o.agendaStatus === "confirmado";
+    return true;
+  });
+  if(!withDate.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Agenda vazia</div><p>Quando você cadastrar um aparelho com dia de entrega combinado, ele aparece aqui para confirmar com o cliente.</p></div>';
+    return;
+  }
+  if(!list.length){
+    wrap.innerHTML = '<div class="empty"><div class="big">Nada por aqui</div><p>Nenhuma entrega neste filtro. Troque o filtro acima para ver as outras.</p></div>';
+    return;
+  }
+  var t = todayISO();
+  wrap.innerHTML = list.map(function(o){
+    var c = clientById(o.clientId);
+    var st = o.agendaStatus || "pendente";
+    var pill = st === "confirmado" ? '<span class="pill pill-ok">Confirmada</span>'
+      : st === "recusado" ? '<span class="pill pill-warn">Recusada</span>'
+      : '<span class="pill pill-wait">Aguardando confirmação</span>';
+    var late = o.deliveryDate < t && o.status !== "Entregue";
+    var when = o.deliveryDate === t ? "Hoje" : (o.deliveryDate === addDays(t,1) ? "Amanhã" : fmtDate(o.deliveryDate));
+    var msgConfirm = "Olá " + (c?c.name.split(" ")[0]:"") + "! Aqui é da Metal TEC. Confirmando: a entrega do seu " + o.deviceType + " " + o.model + " (OS nº " + o.number + ") está combinada para " + fmtDate(o.deliveryDate) + ". Pode ser? 👍";
+    var msgRefuse = "Olá " + (c?c.name.split(" ")[0]:"") + "! Aqui é da Metal TEC. Sobre a entrega do seu " + o.deviceType + " " + o.model + " (OS nº " + o.number + ") combinada para " + fmtDate(o.deliveryDate) + ": vamos precisar remarcar. Me chama aqui para combinarmos um novo dia, por favor.";
+    return '<article class="os-card"><div class="os-top"><div style="flex:1;min-width:170px">'
+      + '<div class="agenda-date'+(late?" overdue":"")+'">'+when+' · '+fmtDate(o.deliveryDate)+(late?' — atrasada':'')+'</div>'
+      + '<div class="os-title">'+esc(c?c.name:"Cliente")+' — '+esc(o.deviceType)+' '+esc(o.model)+'</div>'
+      + '<div class="os-meta">OS nº '+o.number+' · Status da OS: '+esc(o.status)+(c&&c.phone?' · '+esc(c.phone):'')+'</div></div>'
+      + pill + '</div>'
+      + '<div class="os-foot">'
+      + '<button class="btn btn-sm btn-primary" type="button" data-ag="confirm" data-id="'+o.id+'">Confirmar entrega</button>'
+      + '<button class="btn btn-sm btn-danger" type="button" data-ag="refuse" data-id="'+o.id+'">Recusar / remarcar</button>'
+      + '<span class="spacer"></span>'
+      + (c && c.phone ? '<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="'+waLink(c.phone, st==="recusado" ? msgRefuse : msgConfirm)+'">Avisar no WhatsApp</a>' : '')
+      + '</div></article>';
+  }).join("");
+  wrap.querySelectorAll("[data-ag]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var o = orderById(b.getAttribute("data-id")); if(!o) return;
+      o.agendaStatus = b.getAttribute("data-ag") === "confirm" ? "confirmado" : "recusado";
+      save(); render(); toast(o.agendaStatus === "confirmado" ? "Entrega da OS nº " + o.number + " confirmada." : "Entrega da OS nº " + o.number + " marcada para remarcar.");
+    });
+  });
+}
+
+/* ================= Badges + render geral ================= */
+function renderBadges(){
+  var open = state.orders.filter(function(o){ return o.status !== "Entregue"; }).length;
+  var bOS = $("badgeOS"); bOS.hidden = open === 0; bOS.textContent = open;
+  var low = state.parts.filter(function(p){ return (Number(p.qty)||0) <= (Number(p.minQty)||0); }).length;
+  var bS = $("badgeStock"); bS.hidden = low === 0; bS.textContent = low;
+  var pend = state.orders.filter(function(o){ return o.deliveryDate && (o.agendaStatus||"pendente")==="pendente" && o.status!=="Entregue"; }).length;
+  var bA = $("badgeAgenda"); bA.hidden = pend === 0; bA.textContent = pend;
+}
+function render(){
+  renderBadges();
+  if(ui.view === "dashboard") renderDashboard();
+  if(ui.view === "ordens") renderOrders();
+  if(ui.view === "orcamento") renderQuote();
+  if(ui.view === "clientes") renderClients();
+  if(ui.view === "estoque") renderStock();
+  if(ui.view === "agenda") renderAgenda();
+}
+
+/* ================= Exportar / Importar ================= */
+$("btnExport").addEventListener("click", function(){
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "metal-tec-backup-" + todayISO() + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  toast("Cópia dos dados exportada.");
+});
+$("btnImport").addEventListener("click", function(){ $("fileImport").click(); });
+$("fileImport").addEventListener("change", function(){
+  var f = this.files && this.files[0]; if(!f) return;
+  var r = new FileReader();
+  r.onload = function(){
+    try{
+      var s = JSON.parse(r.result);
+      if(!s || !Array.isArray(s.clients) || !Array.isArray(s.orders)) throw new Error("formato");
+      s.parts = Array.isArray(s.parts) ? s.parts : [];
+      s.prices = Array.isArray(s.prices) ? s.prices : [];
+      s.nextNum = typeof s.nextNum === "number" ? s.nextNum : s.orders.length + 1;
+      state = s; save(); ui.quoteOrderId = null; render();
+      toast("Dados importados com sucesso.");
+    }catch(e){ toast("Arquivo inválido. Nada foi alterado."); }
+    $("fileImport").value = "";
+  };
+  r.readAsText(f);
+});
+
+/* Confirmação de exclusão em dois toques (sem caixas nativas do navegador):
+   o primeiro toque arma o botão, o segundo em até 3s confirma. */
+var armed = {};
+document.addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("[data-act='del'],[data-del-price],[data-del-part]") : null;
+  if(!b) return;
+  var key = b.getAttribute("data-id") || b.getAttribute("data-del-price") || b.getAttribute("data-del-part");
+  if(!armed[key]){
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    armed[key] = true;
+    var old = b.textContent; b.textContent = "Confirmar exclusão?";
+    b.style.borderColor = "var(--red)"; b.style.color = "#fff"; b.style.background = "var(--red)";
+    setTimeout(function(){ delete armed[key]; b.textContent = old; b.style.cssText = ""; }, 3000);
+  }
+}, true);
+
+render();
+})();
+</script>
+</body>
+</html>
