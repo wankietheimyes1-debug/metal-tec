@@ -1452,6 +1452,12 @@ function registerMessagingSW(){
     return null;
   });
 }
+function pushTokenDocId(token){
+  /* ID do documento gerado a partir do próprio token: um documento por aparelho/token.
+     O token do FCM não contém "/", mas trocamos qualquer "/" por "_" por segurança,
+     já que "/" não é permitido em ID de documento do Firestore. */
+  return String(token).replace(/\//g, "_");
+}
 function savePushToken(){
   if(!fbMessaging || !fbDb || !authorized) return;
   registerMessagingSW().then(function(reg){
@@ -1461,12 +1467,27 @@ function savePushToken(){
   }).then(function(token){
     if(!token) return;
     var email = (fbAuth && fbAuth.currentUser && fbAuth.currentUser.email) || ALLOWED_EMAIL;
-    /* Um documento por dono (id = e-mail): se o token mudar, o mesmo documento é atualizado */
-    return fbDb.collection("pushTokens").doc(email).set({
-      token: token,
-      email: email,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    var now = firebase.firestore.FieldValue.serverTimestamp();
+    /* Um documento por aparelho/token na coleção "pushTokens" (não mais um único
+       documento por conta): ativar no PC não apaga o registro do celular e vice-versa.
+       Antes de gravar, verifica se já existe um documento com esse mesmo token;
+       se existir, apenas atualiza o updatedAt em vez de criar duplicata. */
+    return fbDb.collection("pushTokens").where("token", "==", token).limit(1).get()
+      .then(function(snap){
+        if(snap && !snap.empty){
+          var existing = snap.docs[0];
+          return existing.ref.update({
+            email: email,
+            updatedAt: now
+          });
+        }
+        var docId = pushTokenDocId(token);
+        return fbDb.collection("pushTokens").doc(docId).set({
+          token: token,
+          email: email,
+          updatedAt: now
+        });
+      });
   }).then(function(){
     updatePushButton();
   }).catch(function(err){
