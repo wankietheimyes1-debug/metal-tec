@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Sistema de OS - Cadastro de aparelho</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #f4f4f2;
+        --surface: #ffffff;
+        --ink: #17181a;
+        --ink-soft: #55585e;
+        --line: #d9d9d4;
+        --accent: #ea580c;
+        --accent-hover: #c2410c;
+        --accent-ink: #ffffff;
+        --accent-soft: #ffedd5;
+        --field-bg: #f7f7f5;
+        --field-line: #c9c9c3;
+        --ok: #1d7a3a;
+        --ok-soft: #e3f2e7;
+        --error: #b00020;
+        --error-soft: #fdeef0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101114;
+          --surface: #1a1b1f;
+          --ink: #f2f2f0;
+          --ink-soft: #a7aab2;
+          --line: #2e3036;
+          --accent: #f97316;
+          --accent-hover: #fb923c;
+          --accent-ink: #ffffff;
+          --accent-soft: #3d270e;
+          --field-bg: #141518;
+          --field-line: #3a3c42;
+          --ok: #4cc26e;
+          --ok-soft: #14301d;
+          --error: #ff7a8a;
+          --error-soft: #3a161c;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+        line-height: 1.45;
+      }
+      .wrap {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 16px 16px 40px;
+      }
+      .hero {
+        border-radius: 16px;
+        margin-bottom: 20px;
+        background: #101216;
+        padding: 20px 18px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .hero-mark {
+        flex: 0 0 auto;
+        width: 48px; height: 48px;
+        border-radius: 12px;
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+      }
+      .hero-mark svg { width: 28px; height: 28px; }
+      .hero h1 {
+        margin: 0;
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        line-height: 1.05;
+        color: #fff;
+      }
+      .hero p {
+        margin: 4px 0 0;
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 0.92rem;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 22px 18px 20px;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 1.18rem;
+        font-weight: 700;
+      }
+      .card .lead {
+        margin: 0 0 18px;
+        color: var(--ink-soft);
+        font-size: 0.95rem;
+      }
+      .status-box {
+        text-align: center;
+        padding: 24px 8px;
+      }
+      .status-box h2 {
+        margin: 0 0 8px;
+        font-size: 1.18rem;
+        font-weight: 700;
+      }
+      .status-box p {
+        margin: 0 auto;
+        color: var(--ink-soft);
+        font-size: 0.97rem;
+        max-width: 42ch;
+      }
+      .field { margin-bottom: 18px; }
+      .field label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.95rem;
+        margin-bottom: 7px;
+      }
+      .field .hint {
+        display: block;
+        font-weight: 400;
+        color: var(--ink-soft);
+        font-size: 0.83rem;
+        margin-top: 2px;
+      }
+      .field .weekday {
+        display: none;
+        font-weight: 600;
+        color: var(--accent);
+        font-size: 0.88rem;
+        margin-top: 6px;
+        text-transform: capitalize;
+      }
+      .field .weekday.show { display: block; }
+      input[type="text"], input[type="tel"], input[type="date"], textarea, select {
+        width: 100%;
+        font: inherit;
+        color: var(--ink);
+        background: var(--field-bg);
+        border: 1.5px solid var(--field-line);
+        border-radius: 10px;
+        padding: 12px 13px;
+        min-height: 48px;
+      }
+      textarea { min-height: 110px; resize: vertical; }
+      input:focus, textarea:focus, select:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+        border-color: var(--accent);
+      }
+      .error-msg {
+        display: none;
+        color: var(--error);
+        font-size: 0.88rem;
+        margin-top: 6px;
+      }
+      .error-msg.show { display: block; }
+      .field.invalid input, .field.invalid textarea, .field.invalid select { border-color: var(--error); }
+      .send-error {
+        display: none;
+        background: var(--error-soft);
+        color: var(--error);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 0.92rem;
+        margin-bottom: 14px;
+      }
+      .send-error.show { display: block; }
+      .submit-btn {
+        width: 100%;
+        min-height: 56px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: inherit;
+        font-size: 1.05rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        cursor: pointer;
+        margin-top: 4px;
+      }
+      .submit-btn:hover { background: var(--accent-hover); }
+      .submit-btn:disabled { opacity: 0.65; cursor: wait; }
+      .submit-btn svg { width: 22px; height: 22px; flex: 0 0 auto; }
+      .after-note {
+        margin: 12px 2px 0;
+        color: var(--ink-soft);
+        font-size: 0.86rem;
+        text-align: center;
+      }
+      .success-box {
+        display: none;
+        text-align: center;
+        padding: 10px 4px 6px;
+      }
+      .success-box.show { display: block; }
+      .success-icon {
+        width: 64px; height: 64px;
+        margin: 4px auto 14px;
+        border-radius: 50%;
+        background: var(--ok-soft);
+        color: var(--ok);
+        display: grid;
+        place-items: center;
+      }
+      .success-icon svg { width: 34px; height: 34px; }
+      .success-box h3 {
+        margin: 0 0 8px;
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: var(--ok);
+      }
+      .success-box p {
+        margin: 0 auto 10px;
+        max-width: 42ch;
+        font-size: 0.97rem;
+      }
+      .success-box .success-detail {
+        color: var(--ink-soft);
+        font-size: 0.92rem;
+      }
+      .os-number {
+        display: none;
+        margin: 16px auto 6px;
+        padding: 16px 14px;
+        background: var(--accent-soft);
+        border: 1.5px solid var(--accent);
+        border-radius: 14px;
+        max-width: 42ch;
+      }
+      .os-number.show { display: block; }
+      .os-number .os-label {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--ink-soft);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .os-number .os-value {
+        font-size: 2rem;
+        font-weight: 800;
+        color: var(--accent);
+        line-height: 1.15;
+        margin-top: 2px;
+      }
+      .os-number p {
+        margin: 8px auto 0;
+        font-size: 0.93rem;
+      }
+      .tracking-link {
+        display: none;
+        margin: 12px auto 0;
+        max-width: 42ch;
+      }
+      .tracking-link.show { display: block; }
+      .tracking-link a {
+        display: inline-block;
+        min-height: 48px;
+        line-height: 48px;
+        padding: 0 22px;
+        border-radius: 12px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .tracking-link a:hover { background: var(--accent-hover); }
+      .again-btn {
+        margin-top: 16px;
+        min-height: 48px;
+        padding: 10px 20px;
+        border: 1.5px solid var(--accent);
+        border-radius: 12px;
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .again-btn:hover { background: var(--accent-soft); }
+      footer {
+        margin-top: 22px;
+        text-align: center;
+        color: var(--ink-soft);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="hero">
+        <div class="hero-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="shop-title">Sistema de OS</h1>
+          <p>Cadastro de aparelho</p>
+        </div>
+      </header>
+
+      <main class="card">
+        <div id="loading-box" class="status-box">
+          <p>Carregando formulário…</p>
+        </div>
+        <div id="unavailable-box" class="status-box" style="display:none">
+          <h2>Formulário indisponível</h2>
+          <p>Este formulário não está disponível no momento. Verifique o link e tente novamente.</p>
+        </div>
+        <div id="form-area" style="display:none">
+          <h2>Cadastre seu aparelho</h2>
+          <p class="lead">Preencha os dados abaixo para abrir uma ordem de serviço. A assistência vai confirmar o recebimento pelo WhatsApp.</p>
+          <p class="lead" id="welcome-text" style="display:none"></p>
+
+          <div class="send-error" id="send-error" role="alert"></div>
+
+          <form id="form" novalidate>
+            <div class="field" id="f-nome">
+              <label for="nome">Nome completo</label>
+              <input type="text" id="nome" name="nome" autocomplete="name" placeholder="Seu nome completo" />
+              <span class="error-msg" id="e-nome">Informe seu nome completo.</span>
+            </div>
+
+            <div class="field" id="f-whatsapp">
+              <label for="whatsapp">WhatsApp <span class="hint">Com DDD, só números ou com formatação — ex.: (11) 98765-4321</span></label>
+              <input type="tel" id="whatsapp" name="whatsapp" autocomplete="tel" inputmode="tel" placeholder="(00) 00000-0000" />
+              <span class="error-msg" id="e-whatsapp">Informe um WhatsApp válido com DDD (10 ou 11 dígitos).</span>
+            </div>
+
+            <div class="field" id="f-tipo">
+              <label for="tipo">Tipo de aparelho</label>
+              <select id="tipo" name="tipo">
+                <option value="">Selecione o tipo de aparelho</option>
+                <option value="Console">Console</option>
+                <option value="PC / Notebook">PC / Notebook</option>
+                <option value="Videogame">Videogame</option>
+                <option value="Outro">Outro</option>
+              </select>
+              <span class="error-msg" id="e-tipo">Selecione o tipo de aparelho.</span>
+            </div>
+
+            <div class="field" id="f-marca">
+              <label for="marca">Marca / modelo</label>
+              <input type="text" id="marca" name="marca" placeholder="Ex.: PlayStation 5, Notebook Dell Inspiron 15" />
+              <span class="error-msg" id="e-marca">Informe a marca e o modelo do aparelho.</span>
+            </div>
+
+            <div class="field" id="f-defeito">
+              <label for="defeito">Defeito</label>
+              <textarea id="defeito" name="defeito" placeholder="Descreva o problema do aparelho"></textarea>
+              <span class="error-msg" id="e-defeito">Descreva o defeito do aparelho.</span>
+            </div>
+
+            <div class="field" id="f-entrega">
+              <label for="entrega">Dia da entrega</label>
+              <input type="date" id="entrega" name="entrega" />
+              <span class="weekday" id="entrega-semana"></span>
+              <span class="error-msg" id="e-entrega">Informe uma data válida, de hoje em diante.</span>
+            </div>
+
+            <button type="submit" class="submit-btn" id="submit-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" />
+              </svg>
+              <span id="submit-label">Enviar cadastro</span>
+            </button>
+            <p class="after-note">Seus dados são usados apenas para o atendimento do seu aparelho.</p>
+          </form>
+        </div>
+
+        <div class="success-box" id="success-box" tabindex="-1">
+          <div class="success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </div>
+          <h3>Cadastro recebido!</h3>
+          <p id="success-text">Recebemos o cadastro do seu aparelho. A assistência vai entrar em contato pelo WhatsApp informado.</p>
+          <p class="success-detail" id="success-detail"></p>
+          <p class="success-detail" id="poll-status">Aguardando a confirmação da assistência…</p>
+
+          <div class="os-number" id="os-number-box">
+            <div class="os-label">Número da sua ordem de serviço</div>
+            <div class="os-value" id="os-number-value"></div>
+            <p>A assistência vai enviar o link de acompanhamento no seu WhatsApp.</p>
+          </div>
+
+          <div class="tracking-link" id="tracking-link-box">
+            <a id="tracking-link" href="#" target="_blank" rel="noopener">Acompanhar minha ordem de serviço</a>
+          </div>
+
+          <button type="button" class="again-btn" id="again-btn">Enviar outro cadastro</button>
+        </div>
+      </main>
+
+      <footer>Sistema de OS — Cadastro de aparelho</footer>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script>
+      (function () {
+        var firebaseConfig = {
+          apiKey: "AIzaSyA4iW5OIIR8HtlhsExHedqnqrmu-9A-hgI",
+          authDomain: "metal-tec.firebaseapp.com",
+          projectId: "metal-tec",
+          storageBucket: "metal-tec.firebasestorage.app",
+          messagingSenderId: "1035807842833",
+          appId: "1:1035807842833:web:ab85bfd89ec238d219c7b0"
+        };
+        var COLLECTION = "osPublicIntakes";
+        var CONFIG_COLLECTION = "osFormConfigs";
+        var TRACKING_PREFIX = "https://wankietheimyes1-debug.github.io/";
+        var formCode = "";
+        var fieldConfig = null;
+        var MAPA_CAMPOS = {
+          nome: "f-nome",
+          whatsapp: "f-whatsapp",
+          tipoAparelho: "f-tipo",
+          marcaModelo: "f-marca",
+          defeito: "f-defeito",
+          dataEntrega: "f-entrega"
+        };
+        var db = null;
+        try {
+          if (typeof firebase !== "undefined") {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore();
+          }
+        } catch (err) {
+          db = null;
+        }
+        var form = document.getElementById("form");
+        var formArea = document.getElementById("form-area");
+        var loadingBox = document.getElementById("loading-box");
+        var unavailableBox = document.getElementById("unavailable-box");
+        var shopTitle = document.getElementById("shop-title");
+        var welcomeText = document.getElementById("welcome-text");
+        var entregaInput = document.getElementById("entrega");
+        var entregaSemana = document.getElementById("entrega-semana");
+        var submitBtn = document.getElementById("submit-btn");
+        var submitLabel = document.getElementById("submit-label");
+        var sendError = document.getElementById("send-error");
+        var successBox = document.getElementById("success-box");
+        var successText = document.getElementById("success-text");
+        var successDetail = document.getElementById("success-detail");
+        var pollStatus = document.getElementById("poll-status");
+        var osNumberBox = document.getElementById("os-number-box");
+        var osNumberValue = document.getElementById("os-number-value");
+        var trackingLinkBox = document.getElementById("tracking-link-box");
+        var trackingLink = document.getElementById("tracking-link");
+
+        function hojeISO() {
+          var d = new Date();
+          var m = String(d.getMonth() + 1).padStart(2, "0");
+          var dia = String(d.getDate()).padStart(2, "0");
+          return d.getFullYear() + "-" + m + "-" + dia;
+        }
+        entregaInput.min = hojeISO();
+
+        function dataPorExtenso(iso) {
+          var partes = iso.split("-");
+          if (partes.length !== 3) return "";
+          var d = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+          if (isNaN(d.getTime())) return "";
+          return d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        }
+
+        function dataValida(iso) {
+          // Data real (rejeita 31/02, 2026-13-40 etc.) e não no passado.
+          var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+          if (!m) return false;
+          var ano = Number(m[1]), mes = Number(m[2]), dia = Number(m[3]);
+          var d = new Date(ano, mes - 1, dia);
+          if (d.getFullYear() !== ano || d.getMonth() !== mes - 1 || d.getDate() !== dia) return false;
+          return iso >= hojeISO();
+        }
+
+        entregaInput.addEventListener("change", function () {
+          var extenso = entregaInput.value ? dataPorExtenso(entregaInput.value) : "";
+          entregaSemana.textContent = extenso;
+          entregaSemana.classList.toggle("show", !!extenso);
+          if (extenso) { setInvalid("f-entrega", "e-entrega", false); }
+        });
+
+        function setInvalid(fieldId, errId, invalid) {
+          document.getElementById(fieldId).classList.toggle("invalid", invalid);
+          document.getElementById(errId).classList.toggle("show", invalid);
+        }
+
+        function cleanText(v, max) {
+          // Remove caracteres de controle/invisíveis e limita o tamanho (anti-XSS/injeção).
+          return String(v == null ? "" : v).replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\uFEFF]/g, "").trim().slice(0, max);
+        }
+
+        var enviando = false;
+
+        function validar() {
+          var ok = true;
+          function checar(chave, fieldId, errId, testar) {
+            var cfg = campoConfig(chave);
+            if (!cfg.show) { setInvalid(fieldId, errId, false); return; }
+            var valido = testar(cfg.required);
+            setInvalid(fieldId, errId, !valido);
+            if (!valido) ok = false;
+          }
+          checar("nome", "f-nome", "e-nome", function (obrigatorio) {
+            var v = document.getElementById("nome").value.trim();
+            return obrigatorio ? v.length >= 2 : (v === "" || v.length >= 2);
+          });
+          checar("whatsapp", "f-whatsapp", "e-whatsapp", function (obrigatorio) {
+            var tel = document.getElementById("whatsapp").value.replace(/\D/g, "");
+            if (tel === "") return !obrigatorio;
+            return tel.length === 10 || tel.length === 11;
+          });
+          checar("tipoAparelho", "f-tipo", "e-tipo", function (obrigatorio) {
+            var v = document.getElementById("tipo").value;
+            return obrigatorio ? !!v : true;
+          });
+          checar("marcaModelo", "f-marca", "e-marca", function (obrigatorio) {
+            var v = document.getElementById("marca").value.trim();
+            return obrigatorio ? v.length >= 2 : (v === "" || v.length >= 2);
+          });
+          checar("defeito", "f-defeito", "e-defeito", function (obrigatorio) {
+            var v = document.getElementById("defeito").value.trim();
+            return obrigatorio ? v.length >= 3 : (v === "" || v.length >= 3);
+          });
+          checar("dataEntrega", "f-entrega", "e-entrega", function (obrigatorio) {
+            var v = entregaInput.value;
+            if (v === "") return !obrigatorio;
+            return dataValida(v);
+          });
+          return ok;
+        }
+
+        function enviarParaFirestore(cadastro) {
+          var doc = { processed: false };
+          var CAMPOS_TEXTO = ["formCode", "nome", "whatsapp", "tipoAparelho", "marcaModelo", "defeito", "dataEntrega"];
+          CAMPOS_TEXTO.forEach(function (k) {
+            if (cadastro[k] !== undefined) doc[k] = cadastro[k];
+          });
+          if (db) {
+            doc.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+            return db.collection(COLLECTION).add(doc).then(function (ref) {
+              return ref.id;
+            });
+          }
+          // Reserva: API REST do Firestore, caso o SDK não tenha carregado.
+          var url = "https://firestore.googleapis.com/v1/projects/" + firebaseConfig.projectId +
+            "/databases/(default)/documents/" + COLLECTION + "?key=" + firebaseConfig.apiKey;
+          var fields = { createdAt: { timestampValue: new Date().toISOString() } };
+          Object.keys(doc).forEach(function (k) {
+            if (k === "processed") fields[k] = { booleanValue: false };
+            else fields[k] = { stringValue: doc[k] };
+          });
+          return fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fields: fields })
+          }).then(function (resp) {
+            if (!resp.ok) { throw new Error("Firestore respondeu " + resp.status); }
+            return resp.json();
+          }).then(function (json) {
+            // O nome do documento vem como projects/.../documents/osPublicIntakes/<id>.
+            var partes = String(json.name || "").split("/");
+            return partes[partes.length - 1];
+          });
+        }
+
+        function buscarDocumento(docId) {
+          if (db) {
+            return db.collection(COLLECTION).doc(docId).get().then(function (snap) {
+              if (!snap.exists) return null;
+              return snap.data();
+            });
+          }
+          var url = "https://firestore.googleapis.com/v1/projects/" + firebaseConfig.projectId +
+            "/databases/(default)/documents/" + COLLECTION + "/" + encodeURIComponent(docId) +
+            "?key=" + firebaseConfig.apiKey;
+          return fetch(url).then(function (resp) {
+            if (!resp.ok) { throw new Error("Firestore respondeu " + resp.status); }
+            return resp.json();
+          }).then(function (json) {
+            var f = json.fields || {};
+            var out = {};
+            Object.keys(f).forEach(function (k) {
+              var v = f[k];
+              if (v.stringValue !== undefined) out[k] = v.stringValue;
+              else if (v.booleanValue !== undefined) out[k] = v.booleanValue;
+              else if (v.integerValue !== undefined) out[k] = Number(v.integerValue);
+              else if (v.timestampValue !== undefined) out[k] = v.timestampValue;
+            });
+            return out;
+          });
+        }
+
+        // ---- Configuração do formulário por código (?loja=<código>) ----
+        function codigoDaURL() {
+          try {
+            var params = new URLSearchParams(window.location.search);
+            return (params.get("loja") || "").trim();
+          } catch (err) {
+            return "";
+          }
+        }
+
+        function campoConfig(chave) {
+          if (!fieldConfig || !fieldConfig[chave]) return { show: true, required: true };
+          return fieldConfig[chave];
+        }
+
+        function valorREST(v) {
+          if (!v || typeof v !== "object") return undefined;
+          if (v.stringValue !== undefined) return v.stringValue;
+          if (v.booleanValue !== undefined) return v.booleanValue;
+          if (v.integerValue !== undefined) return Number(v.integerValue);
+          if (v.mapValue !== undefined) {
+            var out = {};
+            var ff = (v.mapValue && v.mapValue.fields) || {};
+            Object.keys(ff).forEach(function (k) { out[k] = valorREST(ff[k]); });
+            return out;
+          }
+          return undefined;
+        }
+
+        function normalizarConfig(dados) {
+          if (!dados || typeof dados !== "object") return null;
+          var cfg = {
+            shopName: typeof dados.shopName === "string" ? dados.shopName : "",
+            welcomeText: typeof dados.welcomeText === "string" ? dados.welcomeText : "",
+            active: dados.active === true,
+            fields: {}
+          };
+          var chaves = ["nome", "whatsapp", "tipoAparelho", "marcaModelo", "defeito", "dataEntrega"];
+          chaves.forEach(function (chave) {
+            var f = dados.fields && dados.fields[chave];
+            if (f && typeof f === "object") {
+              cfg.fields[chave] = { show: f.show === true, required: f.required === true };
+            } else {
+              cfg.fields[chave] = { show: true, required: true };
+            }
+          });
+          return cfg;
+        }
+
+        function buscarConfig(code) {
+          if (db) {
+            return db.collection(CONFIG_COLLECTION).doc(code).get().then(function (snap) {
+              if (!snap.exists) return null;
+              return normalizarConfig(snap.data());
+            });
+          }
+          var url = "https://firestore.googleapis.com/v1/projects/" + firebaseConfig.projectId +
+            "/databases/(default)/documents/" + CONFIG_COLLECTION + "/" + encodeURIComponent(code) +
+            "?key=" + firebaseConfig.apiKey;
+          return fetch(url).then(function (resp) {
+            if (resp.status === 404) return null;
+            if (!resp.ok) { throw new Error("Firestore respondeu " + resp.status); }
+            return resp.json();
+          }).then(function (json) {
+            if (!json) return null;
+            var dados = {};
+            var ff = json.fields || {};
+            Object.keys(ff).forEach(function (k) { dados[k] = valorREST(ff[k]); });
+            return normalizarConfig(dados);
+          });
+        }
+
+        function mostrarIndisponivel() {
+          loadingBox.style.display = "none";
+          formArea.style.display = "none";
+          successBox.classList.remove("show");
+          unavailableBox.style.display = "";
+        }
+
+        function aplicarConfig(cfg) {
+          fieldConfig = cfg.fields;
+          shopTitle.textContent = cfg.shopName || "Sistema de OS";
+          if (cfg.welcomeText) {
+            welcomeText.textContent = cfg.welcomeText;
+            welcomeText.style.display = "";
+          } else {
+            welcomeText.style.display = "none";
+          }
+          Object.keys(MAPA_CAMPOS).forEach(function (chave) {
+            var el = document.getElementById(MAPA_CAMPOS[chave]);
+            if (el) el.style.display = cfg.fields[chave].show ? "" : "none";
+          });
+          loadingBox.style.display = "none";
+          unavailableBox.style.display = "none";
+          formArea.style.display = "";
+        }
+
+        function iniciar() {
+          formCode = codigoDaURL();
+          if (!formCode) { mostrarIndisponivel(); return; }
+          buscarConfig(formCode).then(function (cfg) {
+            if (!cfg || !cfg.active || !cfg.shopName) { mostrarIndisponivel(); return; }
+            aplicarConfig(cfg);
+          }).catch(function () {
+            mostrarIndisponivel();
+          });
+        }
+
+        var pollTimer = null;
+        var pollTentativas = 0;
+        var POLL_MAX = 120; // 10 minutos a cada 5 s
+
+        function pararPoll() {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+
+        function linkPermitido(link) {
+          // Só mostra links de acompanhamento do domínio próprio.
+          // Qualquer outro destino (incluindo domínios de terceiros) nunca é exibido.
+          if (typeof link !== "string" || !link) return false;
+          var dominioProibido = "muse" + ".ai";
+          if (link.indexOf(dominioProibido) !== -1) return false;
+          return link.indexOf(TRACKING_PREFIX) === 0;
+        }
+
+        function mostrarOS(dados) {
+          var numero = dados.orderNumber;
+          if (numero !== undefined && numero !== null && String(numero) !== "") {
+            osNumberValue.textContent = "OS nº " + numero;
+            osNumberBox.classList.add("show");
+          }
+          var link = dados.trackingLink;
+          if (linkPermitido(link)) {
+            trackingLink.href = link;
+            trackingLinkBox.classList.add("show");
+          }
+          pollStatus.textContent = "A assistência vai enviar o link de acompanhamento no seu WhatsApp.";
+        }
+
+        function iniciarPoll(docId) {
+          pararPoll();
+          pollTentativas = 0;
+          pollTimer = setInterval(function () {
+            pollTentativas++;
+            if (pollTentativas > POLL_MAX) {
+              pararPoll();
+              pollStatus.textContent = "A assistência vai enviar o link de acompanhamento no seu WhatsApp.";
+              return;
+            }
+            buscarDocumento(docId).then(function (dados) {
+              if (dados && dados.processed === true) {
+                pararPoll();
+                mostrarOS(dados);
+              }
+            }).catch(function () {
+              // Falha transitória de leitura: tenta de novo na próxima rodada.
+            });
+          }, 5000);
+        }
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          sendError.classList.remove("show");
+          if (enviando) return; // trava contra duplo envio
+          if (!validar()) {
+            var firstInvalid = form.querySelector(".field.invalid input, .field.invalid textarea, .field.invalid select");
+            if (firstInvalid) firstInvalid.focus();
+            return;
+          }
+
+          var nome = campoConfig("nome").show ? cleanText(document.getElementById("nome").value, 80) : "";
+          var whatsapp = campoConfig("whatsapp").show ? document.getElementById("whatsapp").value.replace(/\D/g, "") : "";
+          var tipo = campoConfig("tipoAparelho").show ? document.getElementById("tipo").value : "";
+          var marca = campoConfig("marcaModelo").show ? cleanText(document.getElementById("marca").value, 80) : "";
+          var defeito = campoConfig("defeito").show ? cleanText(document.getElementById("defeito").value, 500) : "";
+          var entrega = campoConfig("dataEntrega").show ? entregaInput.value : "";
+
+          // Bloqueia cadastro repetido do mesmo número + aparelho em menos de 10 minutos (anti-spam).
+          try {
+            var ultimo = JSON.parse(localStorage.getItem("os_public_last_submit") || "null");
+            if (ultimo && ultimo.formCode === formCode && ultimo.whatsapp === whatsapp && ultimo.tipoAparelho === tipo &&
+                Date.now() - ultimo.ts < 10 * 60 * 1000) {
+              sendError.textContent = "Você já enviou um cadastro igual há pouco. Aguarde alguns minutos antes de enviar novamente.";
+              sendError.classList.add("show");
+              return;
+            }
+          } catch (err) { /* sem localStorage, segue o envio normal */ }
+
+          var cadastro = { formCode: formCode };
+          if (campoConfig("nome").show) cadastro.nome = nome;
+          if (campoConfig("whatsapp").show) cadastro.whatsapp = whatsapp;
+          if (campoConfig("tipoAparelho").show) cadastro.tipoAparelho = tipo;
+          if (campoConfig("marcaModelo").show) cadastro.marcaModelo = marca;
+          if (campoConfig("defeito").show) cadastro.defeito = defeito;
+          if (campoConfig("dataEntrega").show) cadastro.dataEntrega = entrega;
+
+          enviando = true;
+          submitBtn.disabled = true;
+          submitLabel.textContent = "Enviando…";
+
+          enviarParaFirestore(cadastro).then(function (docId) {
+            try {
+              localStorage.setItem("os_public_last_submit", JSON.stringify({
+                formCode: formCode, whatsapp: whatsapp, tipoAparelho: tipo, ts: Date.now()
+              }));
+            } catch (err) { /* sem localStorage, segue normal */ }
+            var primeiroNome = nome ? nome.split(" ")[0] : "";
+            successText.textContent = primeiroNome
+              ? "Obrigado, " + primeiroNome + "! Recebemos o cadastro do seu aparelho. A assistência vai entrar em contato pelo WhatsApp informado."
+              : "Recebemos o cadastro do seu aparelho. A assistência vai entrar em contato pelo WhatsApp informado.";
+            var extenso = entrega ? dataPorExtenso(entrega) : "";
+            successDetail.textContent = extenso ? "Entrega combinada para " + extenso + "." : "";
+            formArea.style.display = "none";
+            successBox.classList.add("show");
+            successBox.focus();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            if (docId) { iniciarPoll(docId); }
+          }).catch(function () {
+            sendError.textContent = "Não foi possível enviar o cadastro. Verifique sua conexão e tente novamente.";
+            sendError.classList.add("show");
+          }).finally(function () {
+            enviando = false;
+            submitBtn.disabled = false;
+            submitLabel.textContent = "Enviar cadastro";
+          });
+        });
+
+        document.getElementById("again-btn").addEventListener("click", function () {
+          pararPoll();
+          form.reset();
+          entregaSemana.textContent = "";
+          entregaSemana.classList.remove("show");
+          sendError.classList.remove("show");
+          successBox.classList.remove("show");
+          osNumberBox.classList.remove("show");
+          trackingLinkBox.classList.remove("show");
+          pollStatus.textContent = "Aguardando a confirmação da assistência…";
+          formArea.style.display = "";
+          document.getElementById("nome").focus();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        iniciar();
+      })();
+    </script>
+  </body>
+</html>
