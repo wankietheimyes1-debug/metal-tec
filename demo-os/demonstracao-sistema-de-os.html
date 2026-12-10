@@ -1,0 +1,2098 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#EA580C" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="data:," />
+    <title>Demonstração — Sistema de OS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+      :root {
+        --bg: #eef1f6;
+        --surface: #ffffff;
+        --surface-2: #f6f8fb;
+        --ink: #152238;
+        --muted: #5d6d84;
+        --line: #d9e1ec;
+        --accent: #1463d8;
+        --accent-dark: #0d4cab;
+        --accent-soft: #e3edfc;
+        --green: #12805c;
+        --green-soft: #e0f3ea;
+        --amber: #b26a00;
+        --amber-soft: #fdf0da;
+        --violet: #6d3fc4;
+        --violet-soft: #efe7fb;
+        --red: #c22f2f;
+        --red-soft: #fbe7e7;
+        --teal: #0e7c86;
+        --teal-soft: #e0f3f4;
+        --slate-soft: #e8edf3;
+        --timer-bg: #152238;
+        --timer-ink: #ffd166;
+        --shadow: 0 10px 30px rgba(21, 34, 56, .14);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1220;
+          --surface: #141f31;
+          --surface-2: #1a2740;
+          --ink: #e9eff8;
+          --muted: #96a7bf;
+          --line: #27364e;
+          --accent: #5b9bff;
+          --accent-dark: #8ab8ff;
+          --accent-soft: #1d3357;
+          --green: #4cc38a;
+          --green-soft: #17382a;
+          --amber: #f0a840;
+          --amber-soft: #3d2c10;
+          --violet: #b18cff;
+          --violet-soft: #2e2150;
+          --red: #ff8080;
+          --red-soft: #402020;
+          --teal: #4cc3cc;
+          --teal-soft: #14383c;
+          --slate-soft: #22314a;
+          --timer-bg: #05080f;
+          --timer-ink: #ffd166;
+          --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      button { font-family: inherit; cursor: pointer; }
+      input, select, textarea { font-family: inherit; font-size: 1rem; color: var(--ink); }
+      img { max-width: 100%; }
+
+      /* ---------- Barra do contador ---------- */
+      .timerbar {
+        position: sticky; top: 0; z-index: 40;
+        background: var(--timer-bg); color: #fff;
+        display: flex; align-items: center; justify-content: center; gap: .5rem;
+        padding: .55rem 1rem; text-align: center;
+        font-weight: 700; font-size: .95rem;
+      }
+      .timerbar .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--timer-ink); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+      .timerbar strong { color: var(--timer-ink); font-variant-numeric: tabular-nums; }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+      @media (prefers-reduced-motion: reduce) { .timerbar .dot { animation: none; } }
+
+      /* ---------- Cabeçalho da assistência ---------- */
+      .shophead {
+        max-width: 1200px; margin: 0 auto; padding: 1.1rem 1rem .4rem;
+        display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem;
+      }
+      .shophead .logo {
+        width: 52px; height: 52px; border-radius: 14px; flex: none;
+        background: var(--accent); color: #fff;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .shophead h1 { margin: 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -.01em; }
+      .shophead p { margin: .1rem 0 0; color: var(--muted); font-size: .92rem; font-weight: 600; }
+      .demo-badge {
+        margin-left: auto; background: var(--amber-soft); color: var(--amber);
+        font-weight: 800; font-size: .8rem; padding: .45rem .8rem; border-radius: 999px;
+        border: 1px solid currentColor;
+      }
+
+      /* ---------- Abas ---------- */
+      .tabs {
+        max-width: 1200px; margin: 0 auto; padding: .7rem 1rem 0;
+        display: flex; gap: .5rem; flex-wrap: wrap;
+      }
+      .tab {
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 999px; padding: .55rem 1.05rem; font-weight: 700; font-size: .95rem;
+        min-height: 2.75rem;
+      }
+      .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .tab .count { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: .05rem .5rem; font-size: .8rem; margin-left: .35rem; }
+      .tab[aria-selected="true"] .count { background: rgba(255,255,255,.25); color: #fff; }
+
+      main { max-width: 1200px; margin: 0 auto; padding: 1rem; }
+      .view { display: none; }
+      .view.active { display: block; }
+
+      /* ---------- Kanban ---------- */
+      .board { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+      @media (min-width: 700px) { .board { grid-template-columns: repeat(2, 1fr); } }
+      @media (min-width: 1024px) { .board { grid-template-columns: repeat(3, 1fr); } }
+      .col { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem; }
+      .col h2 { margin: 0 0 .7rem; font-size: .95rem; font-weight: 800; display: flex; align-items: center; gap: .5rem; }
+      .col h2 .n { margin-left: auto; background: var(--surface); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: .05rem .55rem; font-size: .8rem; }
+      .sdot { width: .65rem; height: .65rem; border-radius: 50%; flex: none; }
+      .s-entrada { background: #7d8ea8; } .s-analise { background: var(--amber); }
+      .s-aprovacao { background: var(--violet); } .s-reparo { background: var(--accent); }
+      .s-pronto { background: var(--green); } .s-entregue { background: var(--teal); }
+      .empty-col { color: var(--muted); font-size: .88rem; font-weight: 600; text-align: center; padding: .9rem .4rem; border: 1.5px dashed var(--line); border-radius: 10px; }
+
+      .card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: .8rem .9rem; margin-bottom: .6rem; text-align: left; width: 100%;
+        display: block; color: var(--ink);
+      }
+      .card:active { transform: scale(.99); }
+      .card .top { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+      .card .num { font-weight: 800; color: var(--accent); font-size: .85rem; }
+      .card .val { font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; }
+      .card .dev, .card .who, .card .next { display: block; }
+      .card .dev { font-weight: 800; font-size: 1.02rem; margin: .25rem 0 .1rem; }
+      .card .who { color: var(--muted); font-weight: 600; font-size: .9rem; }
+      .card .def { color: var(--muted); font-size: .88rem; margin-top: .3rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .card .next {
+        margin-top: .65rem; width: 100%; border: none; border-radius: 9px;
+        background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: .88rem; padding: .5rem;
+      }
+
+      .board-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+      .btn {
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 10px; padding: .6rem 1rem; font-weight: 700; font-size: .95rem; min-height: 2.75rem;
+        display: inline-flex; align-items: center; gap: .45rem; text-decoration: none;
+      }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .btn.primary:active { background: var(--accent-dark); }
+      .btn.danger { color: var(--red); border-color: var(--red); background: var(--surface); }
+      .btn.danger.confirm { background: var(--red); color: #fff; }
+      .btn.whats { background: #1faa55; border-color: #1faa55; color: #fff; }
+      .btn.big { width: 100%; justify-content: center; padding: .85rem 1rem; font-size: 1.02rem; border-radius: 12px; }
+
+      /* ---------- Formulários ---------- */
+      .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; }
+      .panel h2 { margin: 0 0 .3rem; font-size: 1.25rem; font-weight: 800; }
+      .panel .sub { color: var(--muted); margin: 0 0 1rem; font-weight: 600; font-size: .93rem; }
+      .grid2 { display: grid; grid-template-columns: 1fr; gap: .9rem; }
+      @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+      .field label { display: block; font-weight: 700; font-size: .9rem; margin-bottom: .35rem; }
+      .field input, .field select, .field textarea {
+        width: 100%; border: 1.5px solid var(--line); border-radius: 10px;
+        background: var(--surface); padding: .65rem .8rem; min-height: 2.9rem;
+      }
+      .field textarea { min-height: 5rem; resize: vertical; }
+      .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      .field .err { color: var(--red); font-size: .85rem; font-weight: 700; margin-top: .3rem; display: none; }
+      .field.invalid input { border-color: var(--red); }
+      .field.invalid .err { display: block; }
+      fieldset { border: 1px solid var(--line); border-radius: 12px; padding: .9rem; margin: 1rem 0 0; }
+      legend { font-weight: 800; font-size: .95rem; padding: 0 .4rem; }
+      .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+      .chip {
+        border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink);
+        border-radius: 999px; padding: .55rem .95rem; font-weight: 700; font-size: .9rem; min-height: 2.75rem;
+      }
+      .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .chip.static { cursor: default; }
+      .chip.static.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+      .photos { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
+      .photo-slot {
+        width: 92px; height: 92px; border-radius: 12px; overflow: hidden; position: relative;
+        border: 1px solid var(--line); background: var(--surface-2); flex: none;
+      }
+      .photo-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .photo-slot .rm {
+        position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 32px;
+        border-radius: 50%; border: none; background: rgba(10, 15, 25, .75); color: #fff; font-weight: 800; line-height: 1;
+      }
+      .add-photo {
+        width: 92px; height: 92px; border-radius: 12px; flex: none;
+        border: 2px dashed var(--line); background: var(--surface-2); color: var(--muted);
+        font-weight: 800; font-size: .82rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
+      }
+      .form-actions { margin-top: 1.2rem; display: flex; flex-direction: column; gap: .6rem; }
+      .ok-msg { background: var(--green-soft); color: var(--green); border-radius: 10px; padding: .8rem 1rem; font-weight: 700; display: none; margin-top: 1rem; }
+
+      /* ---------- Detalhe da OS ---------- */
+      .overlay {
+        position: fixed; inset: 0; z-index: 60; background: rgba(8, 13, 22, .55);
+        display: none; align-items: flex-end; justify-content: center;
+      }
+      .overlay.open { display: flex; }
+      .sheet {
+        background: var(--surface); width: 100%; max-height: 92vh; overflow-y: auto;
+        border-radius: 20px 20px 0 0; padding: 1.1rem 1.1rem calc(1.4rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 720px) {
+        .overlay { align-items: center; padding: 1.5rem; }
+        .sheet { max-width: 640px; border-radius: 20px; }
+      }
+      .sheet-head { display: flex; align-items: flex-start; gap: .8rem; }
+      .sheet-head h2 { margin: 0; font-size: 1.3rem; font-weight: 800; }
+      .sheet-head .dev { color: var(--muted); font-weight: 700; margin-top: .15rem; }
+      .close-x {
+        margin-left: auto; flex: none; width: 44px; height: 44px; border-radius: 50%;
+        border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 1.15rem; font-weight: 800;
+      }
+      .status-pill { display: inline-flex; align-items: center; gap: .45rem; font-weight: 800; font-size: .85rem; padding: .35rem .75rem; border-radius: 999px; background: var(--slate-soft); }
+      .sheet h3 { font-size: 1rem; font-weight: 800; margin: 1.3rem 0 .55rem; }
+      .kv { display: grid; grid-template-columns: auto 1fr; gap: .3rem .9rem; font-size: .95rem; }
+      .kv dt { color: var(--muted); font-weight: 700; }
+      .kv dd { margin: 0; font-weight: 600; }
+      .steps { display: flex; flex-direction: column; gap: .45rem; }
+      .step {
+        display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left;
+        border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 10px; padding: .6rem .8rem; font-weight: 700; min-height: 2.9rem;
+      }
+      .step .sdot { margin-left: .1rem; }
+      .step.done { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+      .step.now { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+      .step .tag { margin-left: auto; font-size: .78rem; font-weight: 800; }
+      table.budget { width: 100%; border-collapse: collapse; font-size: .95rem; }
+      table.budget th, table.budget td { padding: .5rem .4rem; border-bottom: 1px solid var(--line); text-align: left; }
+      table.budget th { color: var(--muted); font-size: .82rem; }
+      table.budget td.v, table.budget th.v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      table.budget tfoot td { font-weight: 800; font-size: 1.05rem; border-bottom: none; }
+      .rm-item { border: none; background: none; color: var(--red); font-weight: 800; min-height: 36px; min-width: 36px; }
+      .add-item { display: grid; grid-template-columns: 1fr; gap: .5rem; margin-top: .7rem; }
+      @media (min-width: 560px) { .add-item { grid-template-columns: 1.6fr .9fr .8fr auto; } }
+      .add-item input, .add-item select { border: 1.5px solid var(--line); border-radius: 9px; padding: .55rem .7rem; background: var(--surface); width: 100%; }
+      .warranty-box { background: var(--teal-soft); color: var(--teal); border-radius: 12px; padding: .9rem 1rem; font-weight: 700; }
+      .warranty-box strong { font-size: 1.05rem; }
+      .pay-box { background: var(--green-soft); color: var(--green); border-radius: 12px; padding: .9rem 1rem; font-weight: 700; }
+      .save-note { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: .7rem .95rem; font-weight: 700; font-size: .9rem; margin: 0 0 1rem; }
+      .alert-box { border-radius: 12px; padding: .9rem 1rem; font-weight: 700; margin-top: 1rem; line-height: 1.5; }
+      .alert-warn { background: var(--amber-soft); color: var(--amber); }
+      .alert-danger { background: var(--red-soft); color: var(--red); }
+      .alert-info { background: var(--accent-soft); color: var(--accent); }
+      .confirm-box { border: 1.5px solid var(--red); border-radius: 12px; padding: .95rem 1rem; margin-top: 1rem; font-weight: 700; line-height: 1.5; }
+      .confirm-box .row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .7rem; }
+      .card .recusa { display: block; margin-top: .45rem; background: var(--red-soft); color: var(--red); border-radius: 8px; padding: .4rem .6rem; font-weight: 700; font-size: .85rem; }
+      .field-err { color: var(--red); font-size: .85rem; font-weight: 700; margin-top: .45rem; display: none; }
+      .detail-actions { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.2rem; }
+
+      /* ---------- Financeiro ---------- */
+      .fin-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+      @media (min-width: 700px) { .fin-grid { grid-template-columns: repeat(3, 1fr); } }
+      .fin-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; }
+      .fin-card .lbl { color: var(--muted); font-weight: 700; font-size: .9rem; }
+      .fin-card .big { font-size: 1.7rem; font-weight: 800; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+      .fin-list { margin-top: 1rem; }
+      .fin-row { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); font-weight: 600; }
+      .fin-row:last-child { border-bottom: none; }
+      .fin-row .v { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+      /* ---------- Plano ---------- */
+      .plan-wrap { max-width: 560px; margin: 0 auto; }
+      .plan-card { background: var(--surface); border: 2px solid var(--accent); border-radius: 20px; padding: 1.6rem 1.4rem; box-shadow: var(--shadow); }
+      .plan-card .pname { font-weight: 800; font-size: 1.05rem; color: var(--accent); }
+      .free-big { font-size: 2.6rem; font-weight: 800; line-height: 1.05; margin: .5rem 0 .2rem; letter-spacing: -.02em; }
+      .free-big span { color: var(--accent); }
+      .plan-price { font-size: 1.12rem; font-weight: 700; margin: .4rem 0 0; }
+      .plan-price small { display: block; color: var(--muted); font-weight: 700; margin-top: .2rem; }
+      .plan-feats { list-style: none; padding: 0; margin: 1.2rem 0; display: flex; flex-direction: column; gap: .6rem; }
+      .plan-feats li { display: flex; gap: .6rem; font-weight: 600; align-items: flex-start; }
+      .plan-feats .ck { color: var(--green); font-weight: 800; flex: none; }
+      .plan-note { text-align: center; color: var(--muted); font-weight: 600; font-size: .9rem; margin-top: .9rem; }
+
+      /* ---------- Expirado ---------- */
+      .expired {
+        position: fixed; inset: 0; z-index: 100; background: var(--bg);
+        display: none; align-items: center; justify-content: center; padding: 1.2rem;
+      }
+      .expired.show { display: flex; }
+      .expired .box { max-width: 440px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 2rem 1.5rem; box-shadow: var(--shadow); }
+      .expired .lock { width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 50%; background: var(--amber-soft); color: var(--amber); display: flex; align-items: center; justify-content: center; }
+      .expired h2 { margin: 0 0 .5rem; font-size: 1.5rem; font-weight: 800; }
+      .expired p { color: var(--muted); font-weight: 600; line-height: 1.55; margin: 0 0 1.4rem; }
+      .pix-box { background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 14px; padding: 1.1rem; margin: 0 0 1.2rem; }
+      .pix-valor { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+      .pix-label { color: var(--muted); font-weight: 700; font-size: .85rem; margin-top: .6rem; }
+      .pix-key { font-size: 1.1rem; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; margin: .15rem 0 .9rem; word-break: break-all; }
+      .pix-done { color: var(--green); font-weight: 800; margin: .6rem 0 0; min-height: 1.2em; }
+      .pix-qr {
+        width: 232px; height: 232px; max-width: 100%; margin: .4rem auto .8rem;
+        background: #fff; border: 1px solid var(--line); border-radius: 14px;
+        display: flex; align-items: center; justify-content: center; padding: 12px;
+      }
+      .pix-qr img, .pix-qr canvas, .pix-qr table { max-width: 100% !important; height: auto; }
+      .pay-status { display: flex; align-items: center; justify-content: center; gap: .5rem; color: var(--accent); font-weight: 800; font-size: .92rem; margin: 0 0 .4rem; }
+      .pay-status .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { .pay-status .dot { animation: none; } }
+      .expired { overflow-y: auto; }
+      .expired .box { margin: auto; }
+      body.locked { overflow: hidden; }
+
+      /* ---------- Porta de entrada (WhatsApp da demonstração) ---------- */
+      .gate {
+        position: fixed; inset: 0; z-index: 110; background: var(--bg);
+        display: none; align-items: center; justify-content: center; padding: 1.2rem;
+        overflow-y: auto;
+      }
+      .gate.show { display: flex; }
+      .gate .box { width: 100%; max-width: 440px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 2rem 1.5rem; box-shadow: var(--shadow); }
+      .gate .lock { width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+      .gate h2 { margin: 0 0 .5rem; font-size: 1.5rem; font-weight: 800; }
+      .gate p { color: var(--muted); font-weight: 600; line-height: 1.55; margin: 0 0 1.2rem; }
+      .gate .field { text-align: left; margin-bottom: 1rem; }
+      .gate .gate-status { color: var(--accent); font-weight: 700; font-size: .92rem; min-height: 1.3em; margin: 0 0 .8rem; }
+      .gate .gate-err { color: var(--red); font-weight: 700; font-size: .9rem; min-height: 1.3em; margin: .6rem 0 0; }
+
+      /* ---------- Busca, filtro e exportação do painel ---------- */
+      .board-tools { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+      .board-tools .search { flex: 1 1 230px; }
+      .board-tools .status-filter { flex: 1 1 180px; }
+      @media (min-width: 700px) { .board-tools .status-filter { flex: 0 1 230px; } }
+      .board-tools input, .board-tools select {
+        width: 100%; border: 1.5px solid var(--line); border-radius: 10px;
+        background: var(--surface); color: var(--ink); padding: .6rem .8rem; min-height: 2.75rem;
+      }
+      .board-tools input:focus, .board-tools select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      .card .client-link {
+        margin-top: .5rem; width: 100%; border: 1.5px solid var(--accent); border-radius: 9px;
+        background: var(--surface); color: var(--accent); font-weight: 800; font-size: .88rem;
+        padding: .5rem; display: block; text-align: center;
+      }
+      .no-results { grid-column: 1 / -1; }
+
+      /* ---------- Edição da OS e zona de perigo ---------- */
+      .danger-zone { border: 1.5px solid var(--red); border-radius: 12px; padding: 1rem; margin-top: 1.4rem; }
+      .danger-zone h3 { color: var(--red); margin: 0 0 .5rem; }
+      .edit-items { display: flex; flex-direction: column; gap: .5rem; margin-top: .7rem; }
+      .edit-item { display: grid; grid-template-columns: 1fr; gap: .5rem; align-items: start; }
+      @media (min-width: 560px) { .edit-item { grid-template-columns: 1.6fr .9fr .8fr auto; } }
+      .edit-item input, .edit-item select { border: 1.5px solid var(--line); border-radius: 9px; padding: .55rem .7rem; background: var(--surface); width: 100%; }
+      .edit-item input:disabled, .edit-item select:disabled { opacity: .55; }
+
+      /* ---------- Instalar como aplicativo (PWA) ---------- */
+      .install-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+        background: var(--surface); border-top: 1px solid var(--line);
+        box-shadow: 0 -6px 24px rgba(21, 34, 56, .14);
+        display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+        padding: .8rem 3.6rem calc(.8rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))) 1rem;
+      }
+      .install-bar[hidden], .install-btn[hidden] { display: none; }
+      .install-bar .install-text { flex: 1 1 220px; min-width: 0; }
+      .install-bar .install-text strong { display: block; font-size: 1rem; font-weight: 800; }
+      .install-bar .install-text span { display: block; color: var(--muted); font-weight: 600; font-size: .88rem; margin-top: .15rem; line-height: 1.45; }
+      .install-btn {
+        flex: none; justify-content: center;
+        background: #EA580C; border-color: #EA580C; color: #fff;
+        font-size: 1rem; padding: .7rem 1.15rem; border-radius: 12px; min-height: 3rem;
+      }
+      .install-btn:active { background: #C2410C; border-color: #C2410C; }
+      @media (max-width: 560px) { .install-btn { flex: 1 1 100%; } }
+      .install-close {
+        position: absolute; top: .6rem; right: .6rem;
+        width: 40px; height: 40px; min-height: 40px; border-radius: 50%;
+        border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-weight: 800; line-height: 1;
+      }
+      body.install-visible { padding-bottom: calc(5.5rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+      @media (max-width: 560px) { body.install-visible { padding-bottom: calc(10rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); } }
+
+      /* ---------- Impressão da via da OS ---------- */
+      #print-area { display: none; }
+      @media print {
+        body { background: #fff; }
+        .timerbar, .shophead, .tabs, main, .overlay, .expired, .gate, .install-bar { display: none !important; }
+        #print-area { display: block; color: #111; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="timerbar" id="timerbar" role="status" hidden>
+      <span class="dot" aria-hidden="true"></span>
+      <span>Demonstração válida por mais <strong id="timer-text">30s</strong></span>
+    </div>
+
+    <!-- INSTALAR COMO APLICATIVO (PWA): barra fixa discreta, abaixo do gate e da tela de pagamento -->
+    <div class="install-bar" id="install-bar" hidden>
+      <div class="install-text">
+        <strong>Aplicativo do sistema</strong>
+        <span id="install-hint">Instale o sistema para abrir com um toque, direto da área de trabalho ou da tela inicial, como um aplicativo.</span>
+      </div>
+      <button class="btn install-btn" id="btn-install" type="button" hidden>Instalar aplicativo</button>
+      <button class="install-close" id="btn-install-close" type="button" aria-label="Fechar aviso de instalação">✕</button>
+    </div>
+
+    <header class="shophead">
+      <div class="logo" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg>
+      </div>
+      <div>
+        <h1>GameFix</h1>
+        <p>Assistência técnica de consoles, PCs e notebooks</p>
+      </div>
+      <span class="demo-badge">Demonstração</span>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Seções do sistema">
+      <button class="tab" role="tab" id="tab-board" aria-selected="true" data-view="view-board">Painel de OS <span class="count" id="tab-count">7</span></button>
+      <button class="tab" role="tab" id="tab-new" aria-selected="false" data-view="view-new">Nova OS</button>
+      <button class="tab" role="tab" id="tab-fin" aria-selected="false" data-view="view-fin">Financeiro</button>
+      <button class="tab" role="tab" id="tab-plan" aria-selected="false" data-view="view-plan">Plano Essencial</button>
+    </nav>
+
+    <main>
+      <!-- PAINEL KANBAN -->
+      <section class="view active" id="view-board" role="tabpanel" aria-labelledby="tab-board">
+        <div class="board-tools">
+          <div class="search">
+            <input id="board-search" type="search" placeholder="Buscar por cliente, aparelho ou nº da OS" aria-label="Buscar ordens de serviço" />
+          </div>
+          <div class="status-filter">
+            <select id="board-status" aria-label="Filtrar por status">
+              <option value="all">Todos os status</option>
+              <option value="0">Entrada</option>
+              <option value="1">Em Análise</option>
+              <option value="2">Aguardando Aprovação</option>
+              <option value="3">Em Reparo</option>
+              <option value="4">Pronto</option>
+              <option value="5">Entregue</option>
+            </select>
+          </div>
+          <button class="btn" id="btn-export" type="button">Exportar CSV</button>
+        </div>
+        <div class="board-actions">
+          <button class="btn primary" id="btn-goto-new" type="button">+ Abrir nova OS</button>
+          <button class="btn danger" id="btn-reset" type="button">Limpar demonstração</button>
+        </div>
+        <p class="save-note">Os dados desta demonstração ficam salvos neste navegador: tudo o que você criar ou alterar continua aqui ao recarregar a página, inclusive as fotos de entrada. O botão “Limpar demonstração” apaga o que foi salvo e volta às 7 OS de exemplo.</p>
+        <div class="board" id="board"></div>
+      </section>
+
+      <!-- NOVA OS -->
+      <section class="view" id="view-new" role="tabpanel" aria-labelledby="tab-new">
+        <form class="panel" id="form-os" novalidate>
+          <h2>Abrir ordem de serviço</h2>
+          <p class="sub">Cadastro rápido: em menos de 30 segundos a OS está aberta e o cliente registrado.</p>
+          <div class="grid2">
+            <div class="field" id="f-nome">
+              <label for="in-nome">Nome do cliente *</label>
+              <input id="in-nome" type="text" autocomplete="name" placeholder="Ex.: Maria Silva" />
+              <p class="err">Informe o nome do cliente.</p>
+            </div>
+            <div class="field" id="f-whats">
+              <label for="in-whats">WhatsApp do cliente *</label>
+              <input id="in-whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321" />
+              <p class="err">Informe o WhatsApp com DDD.</p>
+            </div>
+            <div class="field">
+              <label for="in-tipo">Tipo de equipamento</label>
+              <select id="in-tipo">
+                <option>Console</option>
+                <option>Notebook</option>
+                <option>PC / Computador</option>
+                <option>Celular</option>
+                <option>Monitor</option>
+                <option>Outro</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="in-modelo">Marca / modelo</label>
+              <input id="in-modelo" type="text" placeholder="Ex.: PlayStation 5, Dell G15, iPhone 12" />
+            </div>
+            <div class="field">
+              <label for="in-serie">Número de série / IMEI</label>
+              <input id="in-serie" type="text" placeholder="Ex.: CFI-1214A / 352099001761481" />
+            </div>
+            <div class="field">
+              <label for="in-defeito">Defeito relatado *</label>
+              <input id="in-defeito" type="text" placeholder="Ex.: Não liga, tela trincada, esquenta muito" />
+              <p class="err" id="err-defeito" style="color:var(--red);font-size:.85rem;font-weight:700;margin-top:.3rem;display:none;">Descreva o defeito relatado.</p>
+            </div>
+          </div>
+
+          <fieldset>
+            <legend>Checklist de entrada</legend>
+            <div class="chips" id="checklist"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Fotos do equipamento (até 3)</legend>
+            <p style="margin:.2rem 0 0;color:var(--muted);font-weight:600;font-size:.9rem;">Fotografe o aparelho na entrada: isso protege a assistência em caso de discussão sobre o estado do equipamento.</p>
+            <div class="photos" id="new-photos">
+              <label class="add-photo" for="in-fotos">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                Adicionar foto
+              </label>
+              <input id="in-fotos" type="file" accept="image/*" multiple hidden />
+            </div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button class="btn primary big" type="submit">Abrir OS</button>
+          </div>
+          <p class="ok-msg" id="ok-msg"></p>
+        </form>
+      </section>
+
+      <!-- FINANCEIRO -->
+      <section class="view" id="view-fin" role="tabpanel" aria-labelledby="tab-fin">
+        <div class="fin-grid">
+          <div class="fin-card"><div class="lbl">Recebido (OS entregues)</div><div class="big" id="fin-recebido">R$ 0,00</div></div>
+          <div class="fin-card"><div class="lbl">A receber (orçamentos em aberto)</div><div class="big" id="fin-areceber">R$ 0,00</div></div>
+          <div class="fin-card"><div class="lbl">OS entregues</div><div class="big" id="fin-entregues">0</div></div>
+        </div>
+        <div class="panel fin-list">
+          <h2 style="margin-top:0;">Recebido por forma de pagamento</h2>
+          <div id="fin-por-forma"></div>
+        </div>
+        <div class="panel fin-list">
+          <h2 style="margin-top:0;">Últimas entregas</h2>
+          <div id="fin-ultimas"></div>
+        </div>
+      </section>
+
+      <!-- PLANO -->
+      <section class="view" id="view-plan" role="tabpanel" aria-labelledby="tab-plan">
+        <div class="plan-wrap">
+          <div class="plan-card">
+            <div class="pname">Plano Essencial</div>
+            <div class="free-big"><span>7 dias</span> grátis</div>
+            <p class="plan-price">Depois R$ 49 a R$ 59 por mês.
+              <small>Sem cartão, sem compromisso.</small>
+            </p>
+            <ul class="plan-feats">
+              <li><span class="ck" aria-hidden="true">✓</span> Ordens de serviço ilimitadas</li>
+              <li><span class="ck" aria-hidden="true">✓</span> Abertura de OS em 30 segundos, com checklist e fotos de entrada</li>
+              <li><span class="ck" aria-hidden="true">✓</span> Painel Kanban com as 6 etapas do reparo</li>
+              <li><span class="ck" aria-hidden="true">✓</span> Link de acompanhamento para o cliente aprovar o orçamento, sem login</li>
+              <li><span class="ck" aria-hidden="true">✓</span> Fechamento com forma de pagamento e garantia de 90 dias automática</li>
+              <li><span class="ck" aria-hidden="true">✓</span> Avisos no WhatsApp com a mensagem pronta, sem custo extra</li>
+              <li><span class="ck" aria-hidden="true">✓</span> Funciona no celular e no computador, sem instalar nada</li>
+            </ul>
+            <a class="btn primary big" href="https://api.whatsapp.com/send?text=Ol%C3%A1!%20Quero%20testar%20o%20sistema%20de%20Ordem%20de%20Servi%C3%A7o%20por%207%20dias%20gr%C3%A1tis." target="_blank" rel="noopener">Começar os 7 dias grátis</a>
+            <p class="plan-note">Teste com os aparelhos reais da sua assistência. Se não pagar após os 7 dias, o acesso é suspenso — sem multa e sem fidelidade.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- DETALHE / ACOMPANHAMENTO DA OS -->
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="d-title">
+      <div class="sheet" id="sheet"></div>
+    </div>
+
+    <!-- VIA PARA IMPRESSÃO (só aparece no papel) -->
+    <div id="print-area" aria-hidden="true"></div>
+
+    <!-- PORTA DE ENTRADA DA DEMONSTRAÇÃO (WhatsApp) -->
+    <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text">
+      <div class="box">
+        <div class="lock" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h2 id="gate-title">Demonstração de 30 segundos</h2>
+        <p id="gate-text">Informe seu WhatsApp para começar. O teste vale <strong>por pessoa</strong>: o início fica registrado e, se os 30 segundos já tiverem acabado, ao abrir de novo — em qualquer navegador, inclusive em aba anônima — você cai direto na tela de pagamento.</p>
+        <p class="gate-status" id="gate-status" role="status"></p>
+        <form id="gate-form" novalidate>
+          <div class="field" id="gate-field">
+            <label for="gate-whats">Seu WhatsApp (com DDD) *</label>
+            <input id="gate-whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321" />
+          </div>
+          <button class="btn primary big" id="gate-submit" type="submit">Começar a demonstração</button>
+          <p class="gate-err" id="gate-err" role="alert"></p>
+        </form>
+      </div>
+    </div>
+
+    <!-- EXPIRADO -->
+    <div class="expired" id="expired" role="alertdialog" aria-labelledby="exp-title" aria-describedby="exp-text">
+      <div class="box">
+        <div class="lock" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h2 id="exp-title">Demonstração expirada</h2>
+        <p id="exp-who" style="margin-bottom:.6rem;"></p>
+        <p id="exp-text">Os 30 segundos desta demonstração acabaram. Para continuar usando, pague o Pix de R$ 0,05 pelo Mercado Pago: escaneie o QR Code com o app do seu banco ou use o código copia e cola.</p>
+        <div class="pix-box">
+          <div class="pix-valor">R$ 0,05</div>
+          <div class="pix-label">Pagamento via Pix — Mercado Pago</div>
+          <div class="pix-qr" id="pix-qr" role="img" aria-label="QR Code do Pix de R$ 0,05"></div>
+          <button class="btn primary big" id="btn-copy-pix" type="button">Copiar código Pix</button>
+          <p class="pix-done" id="pix-done" role="status"></p>
+        </div>
+        <p class="pay-status" id="pay-status" role="status"><span class="dot" aria-hidden="true"></span><span>Aguardando o pagamento — esta tela verifica sozinha a cada poucos segundos.</span></p>
+        <p style="margin-bottom:0;">Assim que o pagamento for confirmado, o acesso é liberado <strong>automaticamente</strong> nesta tela. Não precisa enviar comprovante nem aguardar liberação manual.</p>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ============ Demonstração de 30 segundos — controle POR PESSOA (Firebase) ============
+         O início do teste é gravado no Firebase do projeto metal-tec, na coleção
+         "demo_trials", com o documento identificado pelo número de WhatsApp da pessoa.
+         Assim o tempo vale por pessoa, não por navegador: abrir em aba anônima ou em
+         outro navegador consulta o mesmo registro e, se os 30 segundos já acabaram,
+         cai direto na tela de pagamento. O registro é SOMENTE de controle do teste —
+         marcado como tipo "TESTE_DEMONSTRACAO" — e nunca cria cliente nem ordem de
+         serviço de verdade.
+         Sem confirmação do Firebase, nenhum teste novo começa (para não reabrir o
+         desvio); só é retomado um teste já em andamento neste navegador. */
+      var DEMO_MS = 30 * 1000;
+      var LS_KEY = "gamefix_demo_start_v3";
+      var LS_PHONE_KEY = "gamefix_demo_whats_v1";
+      var LS_PAID_KEY = "gamefix_demo_paid_v1";
+      var TRIAL_COLLECTION = "demo_trials";
+      /* Pagamento real desta demonstração (Mercado Pago, R$ 0,05): código Pix
+         copia e cola fixo desta cobrança. Nenhuma credencial fica na página —
+         a confirmação é lida do documento público demo_trials/pagamento-teste-real,
+         cujo campo "pago" vira true quando o pagamento é confirmado. */
+      var PIX_PAYLOAD = "00020126580014br.gov.bcb.pix0136d08fb3f4-99e3-44b8-b33c-d95c19af29b652040000530398654040.055802BR5913WANKIETHEIMYS6009Sao Paulo62250521mpqrinter19451684915063041BC9";
+      var PAYMENT_DOC_ID = "pagamento-teste-real";
+      var paidUnlocked = false;
+      try { paidUnlocked = localStorage.getItem(LS_PAID_KEY) === "1"; } catch (e) { paidUnlocked = false; }
+
+      var firebaseConfigDemo = {
+        apiKey: "AIzaSyA4iW5OIIR8HtlhsExHedqnqrmu-9A-hgI",
+        authDomain: "metal-tec.firebaseapp.com",
+        projectId: "metal-tec",
+        storageBucket: "metal-tec.firebasestorage.app",
+        messagingSenderId: "1035807842833",
+        appId: "1:1035807842833:web:ab85bfd89ec238d219c7b0"
+      };
+      var demoDb = null;
+      try {
+        if (typeof firebase !== "undefined") {
+          if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(firebaseConfigDemo);
+          demoDb = firebase.firestore();
+        }
+      } catch (e) { demoDb = null; }
+
+      function normalizePhone(raw) {
+        var n = String(raw || "").replace(/\D/g, "");
+        if (n.indexOf("55") === 0 && n.length > 11) n = n.slice(2);
+        return n; /* DDD + número, sem o 55 */
+      }
+      function validPhone(n) { return n.length === 10 || n.length === 11; }
+
+      function trialDocRef(phone) { return demoDb.collection(TRIAL_COLLECTION).doc(phone); }
+
+      function restTrialURL(phone) {
+        return "https://firestore.googleapis.com/v1/projects/" + firebaseConfigDemo.projectId +
+          "/databases/(default)/documents/" + TRIAL_COLLECTION + "/" + encodeURIComponent(phone) +
+          "?key=" + firebaseConfigDemo.apiKey;
+      }
+      function restGetTrial(phone) {
+        return fetch(restTrialURL(phone)).then(function (r) {
+          if (r.status === 404) return null;
+          if (!r.ok) throw new Error("REST " + r.status);
+          return r.json();
+        }).then(function (doc) {
+          if (!doc || !doc.fields) return null;
+          var f = doc.fields;
+          var iso = f.inicioTeste && f.inicioTeste.timestampValue ? f.inicioTeste.timestampValue : null;
+          var ms = iso ? Date.parse(iso) : NaN;
+          if (isNaN(ms)) {
+            var alt = f.inicioTesteMs && f.inicioTesteMs.integerValue ? parseInt(f.inicioTesteMs.integerValue, 10) : NaN;
+            ms = alt;
+          }
+          return isNaN(ms) ? null : { inicio: ms };
+        });
+      }
+      /* Cria o registro pela API REST com a condição currentDocument.exists=false:
+         resolve true se gravou agora · false se já existia um início (409) ·
+         rejeita se o servidor estiver inacessível. Nunca sobrescreve um início. */
+      function restCreateTrial(phone, startMs) {
+        var body = { fields: {
+          tipo: { stringValue: "TESTE_DEMONSTRACAO" },
+          demonstracao: { booleanValue: true },
+          origem: { stringValue: "demonstracao-sistema-de-os" },
+          whatsapp: { stringValue: phone },
+          inicioTeste: { timestampValue: new Date(startMs).toISOString() },
+          inicioTesteMs: { integerValue: String(startMs) },
+          duracaoSegundos: { integerValue: "30" }
+        } };
+        return fetch(restTrialURL(phone) + "&currentDocument.exists=false", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        }).then(function (r) {
+          if (r.status === 409) return false;
+          if (!r.ok) throw new Error("REST " + r.status);
+          return true;
+        });
+      }
+      /* Lê o registro do teste no Firebase. Resolve com:
+         {inicio: ms} se já existe · null se a pessoa ainda não testou ·
+         rejeita se o Firebase estiver inacessível.
+         A leitura vai primeiro pela API REST (fetch comum, que funciona em
+         qualquer navegador de celular); o SDK do Firebase é só o reserva. */
+      function fetchTrial(phone) {
+        return restGetTrial(phone).catch(function () {
+          if (!demoDb) throw new Error("sem canal com o servidor");
+          return trialDocRef(phone).get().then(function (snap) {
+            if (!snap.exists) return null;
+            var data = snap.data() || {};
+            var ms = NaN;
+            if (data.inicioTeste && typeof data.inicioTeste.toMillis === "function") ms = data.inicioTeste.toMillis();
+            else if (typeof data.inicioTesteMs === "number") ms = data.inicioTesteMs;
+            return isNaN(ms) ? null : { inicio: ms };
+          });
+        });
+      }
+      /* Grava o início do teste no Firebase, marcado como TESTE_DEMONSTRACAO,
+         sem nunca sobrescrever um início que já exista. Resolve true se gravou
+         agora · false se já existia.
+         Correção: a versão anterior usava doc.create() do SDK web do Firebase,
+         método que NÃO existe nesse SDK (só nos SDKs de servidor) — a chamada
+         lançava erro na hora e TODO primeiro acesso caía na mensagem de falha
+         de verificação. Agora a gravação é pela API REST (create-only) e o SDK,
+         quando usado como reserva, faz ler-e-gravar com get() + set(). */
+      function createTrial(phone, startMs) {
+        return restCreateTrial(phone, startMs).catch(function () {
+          if (!demoDb) throw new Error("sem canal com o servidor");
+          var payload = {
+            tipo: "TESTE_DEMONSTRACAO",
+            demonstracao: true,
+            origem: "demonstracao-sistema-de-os",
+            whatsapp: phone,
+            inicioTesteMs: startMs,
+            duracaoSegundos: 30
+          };
+          try { payload.inicioTeste = firebase.firestore.Timestamp.fromMillis(startMs); } catch (e) {}
+          var ref = trialDocRef(phone);
+          return ref.get().then(function (snap) {
+            if (snap.exists) return false;
+            return ref.set(payload).then(function () { return true; });
+          });
+        });
+      }
+
+      function validStart(v) {
+        v = parseInt(v || "0", 10);
+        return (!isNaN(v) && v > 0 && v <= Date.now()) ? v : 0;
+      }
+      function localStart() {
+        try { return validStart(localStorage.getItem(LS_KEY)); } catch (e) { return 0; }
+      }
+      function localPhone() {
+        try { return normalizePhone(localStorage.getItem(LS_PHONE_KEY) || ""); } catch (e) { return ""; }
+      }
+      function saveLocal(phone, startMs) {
+        try {
+          if (phone) localStorage.setItem(LS_PHONE_KEY, phone);
+          if (startMs) localStorage.setItem(LS_KEY, String(startMs));
+        } catch (e) {}
+      }
+
+      var demoStart = 0;
+      var demoPhone = "";
+      var expired = false;
+      var timerStarted = false;
+      var timerText = document.getElementById("timer-text");
+      var timerBar = document.getElementById("timerbar");
+      var gateEl = document.getElementById("gate");
+      var gateForm = document.getElementById("gate-form");
+      var gateInput = document.getElementById("gate-whats");
+      var gateSubmit = document.getElementById("gate-submit");
+      var gateStatus = document.getElementById("gate-status");
+      var gateErr = document.getElementById("gate-err");
+      var gateField = document.getElementById("gate-field");
+
+      function maskPhoneBR(n) {
+        if (n.length === 11) return "(" + n.slice(0, 2) + ") " + n.slice(2, 7) + "-" + n.slice(7);
+        if (n.length === 10) return "(" + n.slice(0, 2) + ") " + n.slice(2, 6) + "-" + n.slice(6);
+        return n;
+      }
+      function showGate(statusMsg) {
+        gateStatus.textContent = statusMsg || "";
+        gateEl.classList.add("show");
+        document.body.classList.add("locked");
+        setTimeout(function () { try { gateInput.focus(); } catch (e) {} }, 60);
+      }
+      function hideGate() {
+        gateEl.classList.remove("show");
+        if (!expired) document.body.classList.remove("locked");
+      }
+      function startTimerUI() {
+        timerBar.hidden = false;
+        if (timerStarted) { tickTimer(); return; }
+        timerStarted = true;
+        tickTimer();
+        setInterval(tickTimer, 1000);
+      }
+      function beginDemo(phone, startMs) {
+        demoPhone = phone || "";
+        demoStart = startMs;
+        saveLocal(demoPhone, demoStart);
+        hideGate();
+        if (paidUnlocked) { showUnlockedUI(); return; }
+        if (Date.now() - demoStart >= DEMO_MS) { startTimerUI(); expireDemo(); return; }
+        startTimerUI();
+      }
+      function tickTimer() {
+        if (paidUnlocked || expired || !demoStart) return;
+        var rem = DEMO_MS - (Date.now() - demoStart);
+        if (rem <= 0) { expireDemo(); return; }
+        timerText.textContent = Math.ceil(rem / 1000) + "s";
+      }
+      function expireDemo() {
+        if (paidUnlocked || expired) return;
+        expired = true;
+        hideGate();
+        timerBar.hidden = false;
+        var who = document.getElementById("exp-who");
+        if (who) who.textContent = demoPhone ? "O teste do WhatsApp " + maskPhoneBR(demoPhone) + " já terminou." : "";
+        document.getElementById("expired").classList.add("show");
+        document.body.classList.add("locked");
+        timerBar.querySelector("span:last-child").innerHTML = "Demonstração expirada";
+        closeDetail();
+        renderPixQR();
+        startPaymentPolling();
+      }
+
+      /* ============ Verificação automática do pagamento (Mercado Pago) ============
+         A tela de pagamento consulta, a cada poucos segundos, o documento fixo
+         demo_trials/pagamento-teste-real no Firestore do projeto metal-tec
+         (leitura pública, pela API REST). Quando o campo "pago" desse documento
+         for true, o acesso é liberado na hora, nesta mesma tela — sem
+         comprovante e sem liberação manual. */
+      var payPollTimer = null;
+      function paymentDocURL() {
+        return "https://firestore.googleapis.com/v1/projects/" + firebaseConfigDemo.projectId +
+          "/databases/(default)/documents/" + TRIAL_COLLECTION + "/" + PAYMENT_DOC_ID +
+          "?key=" + firebaseConfigDemo.apiKey;
+      }
+      function checkPaymentOnce() {
+        return fetch(paymentDocURL()).then(function (r) {
+          if (r.status === 404) return false;
+          if (!r.ok) throw new Error("REST " + r.status);
+          return r.json();
+        }).then(function (doc) {
+          if (!doc || !doc.fields || !doc.fields.pago) return false;
+          return doc.fields.pago.booleanValue === true;
+        });
+      }
+      function startPaymentPolling() {
+        if (payPollTimer || paidUnlocked) return;
+        function poll() {
+          checkPaymentOnce().then(function (pago) {
+            if (pago) unlockDemo();
+          }).catch(function () { /* sem conexão agora: tenta de novo no próximo ciclo */ });
+        }
+        poll();
+        payPollTimer = setInterval(poll, 4000);
+      }
+      function stopPaymentPolling() {
+        if (payPollTimer) { clearInterval(payPollTimer); payPollTimer = null; }
+      }
+      function showUnlockedUI() {
+        stopPaymentPolling();
+        expired = false;
+        document.getElementById("expired").classList.remove("show");
+        document.body.classList.remove("locked");
+        timerBar.hidden = false;
+        timerBar.querySelector("span:last-child").innerHTML = "Acesso liberado — pagamento confirmado. Aproveite o sistema!";
+      }
+      function unlockDemo() {
+        if (paidUnlocked) { showUnlockedUI(); return; }
+        paidUnlocked = true;
+        try { localStorage.setItem(LS_PAID_KEY, "1"); } catch (e) {}
+        showUnlockedUI();
+      }
+
+      /* QR Code do Pix gerado na própria página, a partir do código copia e
+         cola (biblioteca de QR client-side; nenhuma imagem externa). */
+      var pixQRDone = false;
+      function renderPixQR() {
+        if (pixQRDone) return;
+        var box = document.getElementById("pix-qr");
+        if (!box) return;
+        try {
+          if (typeof QRCode !== "undefined") {
+            new QRCode(box, {
+              text: PIX_PAYLOAD,
+              width: 208,
+              height: 208,
+              correctLevel: QRCode.CorrectLevel.M
+            });
+            pixQRDone = true;
+          } else {
+            box.innerHTML = '<span style="color:#5d6d84;font-weight:700;font-size:.9rem;text-align:center;">Use o botão “Copiar código Pix” abaixo para pagar.</span>';
+          }
+        } catch (e) {
+          box.innerHTML = '<span style="color:#5d6d84;font-weight:700;font-size:.9rem;text-align:center;">Use o botão “Copiar código Pix” abaixo para pagar.</span>';
+        }
+      }
+
+      /* Sem confirmação do Firebase NÃO começa um teste novo: isso reabriria o
+         desvio que este controle existe para fechar. Só retoma um teste que já
+         estava em andamento NESTE navegador para o mesmo número. */
+      function gateFail(phone) {
+        gateSubmit.disabled = false;
+        var ls = localStart();
+        if (ls && localPhone() === phone) { beginDemo(phone, ls); return; }
+        gateStatus.textContent = "";
+        gateErr.textContent = "Não foi possível verificar seu teste no servidor agora. Confira sua conexão e toque em “Começar a demonstração” para tentar de novo.";
+      }
+      gateForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var phone = normalizePhone(gateInput.value);
+        if (!validPhone(phone)) {
+          gateField.classList.add("invalid");
+          gateErr.textContent = "Informe seu WhatsApp com DDD (10 ou 11 dígitos).";
+          return;
+        }
+        gateField.classList.remove("invalid");
+        gateErr.textContent = "";
+        gateSubmit.disabled = true;
+        gateStatus.textContent = "Verificando seu teste…";
+        fetchTrial(phone).then(function (rec) {
+          if (rec) { gateSubmit.disabled = false; beginDemo(phone, rec.inicio); return; }
+          var now = Date.now();
+          createTrial(phone, now).then(function (created) {
+            gateSubmit.disabled = false;
+            if (created) { beginDemo(phone, now); return; }
+            /* já existia um início gravado (outra abertura gravou primeiro): usa ele */
+            fetchTrial(phone).then(function (rec2) {
+              if (rec2) beginDemo(phone, rec2.inicio); else gateFail(phone);
+            }).catch(function () { gateFail(phone); });
+          }).catch(function () {
+            fetchTrial(phone).then(function (rec2) {
+              gateSubmit.disabled = false;
+              if (rec2) beginDemo(phone, rec2.inicio); else gateFail(phone);
+            }).catch(function () { gateFail(phone); });
+          });
+        }).catch(function () { gateFail(phone); });
+      });
+
+      /* Abertura da página: se este navegador já tem um número salvo, consulta o
+         Firebase direto — é isso que faz o bloqueio valer também em aba anônima
+         ou em outro navegador depois que a pessoa informa o mesmo WhatsApp. */
+      (function bootDemo() {
+        var savedPhone = localPhone();
+        if (!savedPhone) { showGate(""); return; }
+        showGate("Verificando seu teste…");
+        gateInput.value = maskPhoneBR(savedPhone);
+        fetchTrial(savedPhone).then(function (rec) {
+          if (rec) { beginDemo(savedPhone, rec.inicio); return; }
+          var ls = localStart();
+          if (ls) { beginDemo(savedPhone, ls); return; }
+          showGate("");
+        }).catch(function () {
+          var ls = localStart();
+          if (ls) { beginDemo(savedPhone, ls); return; }
+          showGate("");
+        });
+      })();
+
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) tickTimer(); });
+      window.addEventListener("focus", tickTimer);
+      document.addEventListener("pointerdown", tickTimer);
+
+      /* ============ Dados da demonstração (GameFix) ============ */
+      var STATUSES = ["Entrada", "Em Análise", "Aguardando Aprovação", "Em Reparo", "Pronto", "Entregue"];
+      var STATUS_CLASS = ["s-entrada", "s-analise", "s-aprovacao", "s-reparo", "s-pronto", "s-entregue"];
+      var CHECK_ITEMS = ["Não liga", "Tela trincada", "Marcas de queda", "Sem parafusos", "Bateria estufada", "Botões com defeito", "Acompanha cabo/carregador", "Acompanha capa/case"];
+
+      function d(iso) { var p = iso.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+      function fmtDate(dt) {
+        var dd = String(dt.getDate()).padStart(2, "0");
+        var mm = String(dt.getMonth() + 1).padStart(2, "0");
+        return dd + "/" + mm + "/" + dt.getFullYear();
+      }
+      function addDays(dt, n) { var x = new Date(dt.getTime()); x.setDate(x.getDate() + n); return x; }
+      function money(v) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+      function totalOS(o) { return o.orcamento.reduce(function (s, i) { return s + i.valor; }, 0); }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function seedData() {
+        return [
+          { id: 1, num: 1001, cliente: "Rafael Souza", whats: "5511987651001", tipo: "Console", modelo: "PlayStation 5 (PS5)", serie: "CFI-1214A-88392041", defeito: "Não liga. Parou de funcionar depois de uma queda de energia.", checklist: ["Não liga", "Acompanha cabo/carregador"], fotos: ["Console"], status: 0, entrada: "2026-12-09",
+            orcamento: [] },
+          { id: 2, num: 1002, cliente: "Mariana Lima", whats: "5511987651002", tipo: "Notebook", modelo: "Dell G15 5530", serie: "BRG15-55210987", defeito: "Tela trincada após queda da mochila. Liga normalmente com monitor externo.", checklist: ["Tela trincada", "Marcas de queda", "Acompanha cabo/carregador"], fotos: ["Notebook", "Notebook"], status: 1, entrada: "2026-12-08",
+            orcamento: [] },
+          { id: 3, num: 1003, cliente: "Carlos Eduardo Mendes", whats: "5511987651003", tipo: "Console", modelo: "Xbox Series S + controle", serie: "XSS-0644112098", defeito: "Analógico do controle com drift (puxando sozinho para a esquerda).", checklist: ["Botões com defeito"], fotos: ["Controle"], status: 2, entrada: "2026-12-07",
+            orcamento: [ { desc: "Módulo analógico do controle (par)", tipo: "Peça", valor: 90 }, { desc: "Troca e calibração do analógico", tipo: "Mão de obra", valor: 80 } ] },
+          { id: 4, num: 1004, cliente: "Juliana Castro", whats: "5511987651004", tipo: "Celular", modelo: "iPhone 12 — 128 GB", serie: "353011117645209", defeito: "Tela quebrada e touch falhando no canto superior.", checklist: ["Tela trincada", "Marcas de queda", "Acompanha capa/case"], fotos: ["Celular"], status: 2, entrada: "2026-12-08",
+            orcamento: [ { desc: "Tela OLED iPhone 12", tipo: "Peça", valor: 620 }, { desc: "Troca de tela + testes", tipo: "Mão de obra", valor: 150 } ] },
+          { id: 5, num: 1005, cliente: "Felipe Andrade", whats: "5511987651005", tipo: "PC / Computador", modelo: "PC Gamer — Ryzen 5 5600 / RTX 3060", serie: "Montado — sem série única", defeito: "Superaquecendo e desligando sozinho durante jogos.", checklist: ["Acompanha cabo/carregador"], fotos: ["PC"], status: 3, entrada: "2026-12-06",
+            orcamento: [ { desc: "Pasta térmica de alto desempenho", tipo: "Peça", valor: 45 }, { desc: "Cooler do processador 120mm", tipo: "Peça", valor: 130 }, { desc: "Limpeza completa + troca do cooler", tipo: "Mão de obra", valor: 120 } ] },
+          { id: 6, num: 1006, cliente: "Beatriz Melo", whats: "5511987651006", tipo: "Console", modelo: "Nintendo Switch OLED", serie: "XKW10008847210", defeito: "Bateria durando menos de 1 hora e console esquentando.", checklist: ["Bateria estufada", "Acompanha cabo/carregador"], fotos: ["Console"], status: 4, entrada: "2026-12-05",
+            orcamento: [ { desc: "Bateria Nintendo Switch OLED", tipo: "Peça", valor: 180 }, { desc: "Troca de bateria + testes de carga", tipo: "Mão de obra", valor: 100 } ] },
+          { id: 7, num: 1007, cliente: "André Vieira", whats: "5511987651007", tipo: "Console", modelo: "PlayStation 4 Slim", serie: "CUH-2214B-77120933", defeito: "Muito barulho no cooler e travando em jogos pesados.", checklist: ["Acompanha cabo/carregador"], fotos: ["Console"], status: 5, entrada: "2026-12-02",
+            orcamento: [ { desc: "Pasta térmica", tipo: "Peça", valor: 35 }, { desc: "Limpeza interna completa", tipo: "Mão de obra", valor: 85 } ],
+            pagamento: { metodo: "Pix", valor: 120, data: "2026-12-05" } }
+        ];
+      }
+      function ensureFields(o) {
+        if (typeof o.aprovado !== "boolean") o.aprovado = o.status >= 3;
+        if (!("recusaMotivo" in o) || o.recusaMotivo === undefined) o.recusaMotivo = null;
+        if (!Array.isArray(o.fotos)) o.fotos = [];
+        if (!Array.isArray(o.orcamento)) o.orcamento = [];
+        if (!Array.isArray(o.checklist)) o.checklist = [];
+        return o;
+      }
+
+      /* ============ Persistência neste navegador ============ */
+      var LS_STATE = "gamefix_demo_state_v1";
+      var orders = seedData().map(ensureFields);
+      var nextId = 8;
+      var nextNum = 1008;
+      var lastTipo = "Console";
+      var openId = null;
+      var deliverForId = null;
+      var pendingRevertTarget = null;
+      var flashNotice = "";
+      var boardQuery = "";
+      var boardStatusFilter = "all";
+      var editingOS = false;
+      var editDraft = null;
+      var pendingDelete = false;
+      var clientNumOpen = null;
+      function saveState() {
+        try {
+          localStorage.setItem(LS_STATE, JSON.stringify({ orders: orders, nextId: nextId, nextNum: nextNum, lastTipo: lastTipo }));
+        } catch (e) {}
+      }
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(LS_STATE);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.orders) || !data.orders.length) return;
+          orders = data.orders.map(ensureFields);
+          if (typeof data.nextId === "number" && data.nextId > 0) nextId = data.nextId;
+          if (typeof data.nextNum === "number" && data.nextNum > 0) nextNum = data.nextNum;
+          if (typeof data.lastTipo === "string" && data.lastTipo) lastTipo = data.lastTipo;
+        } catch (e) {}
+      }
+      loadState();
+
+      /* ============ Navegação entre abas ============ */
+      var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+      function showView(viewId) {
+        tabs.forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-view") === viewId ? "true" : "false"); });
+        document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === viewId); });
+        if (viewId === "view-fin") renderFinance();
+        window.scrollTo({ top: 0 });
+      }
+      tabs.forEach(function (t) { t.addEventListener("click", function () { showView(t.getAttribute("data-view")); }); });
+      document.getElementById("btn-goto-new").addEventListener("click", function () { showView("view-new"); });
+      document.getElementById("board-search").addEventListener("input", function () { boardQuery = this.value; renderBoard(); });
+      document.getElementById("board-status").addEventListener("change", function () { boardStatusFilter = this.value; renderBoard(); });
+      document.getElementById("btn-export").addEventListener("click", function () { exportCSV(); });
+
+      /* ============ Kanban ============ */
+      var board = document.getElementById("board");
+      function deviceLabel(o) { return o.modelo ? o.modelo : o.tipo; }
+      function filteredOrders() {
+        var q = boardQuery.trim().toLowerCase();
+        return orders.filter(function (o) {
+          if (boardStatusFilter !== "all" && o.status !== +boardStatusFilter) return false;
+          if (!q) return true;
+          var hay = (o.cliente + " " + deviceLabel(o) + " " + o.tipo + " " + o.num).toLowerCase();
+          return hay.indexOf(q) >= 0;
+        });
+      }
+      function renderBoard() {
+        board.innerHTML = "";
+        var visible = filteredOrders();
+        if (!visible.length) {
+          board.innerHTML = '<div class="empty-col no-results">Nenhuma OS encontrada para essa busca. Limpe a busca ou troque o filtro de status.</div>';
+          document.getElementById("tab-count").textContent = orders.length;
+          return;
+        }
+        STATUSES.forEach(function (st, idx) {
+          if (boardStatusFilter !== "all" && idx !== +boardStatusFilter) return;
+          var col = document.createElement("div");
+          col.className = "col";
+          var list = visible.filter(function (o) { return o.status === idx; });
+          var html = '<h2><span class="sdot ' + STATUS_CLASS[idx] + '"></span>' + st + '<span class="n">' + list.length + "</span></h2>";
+          if (!list.length) html += '<div class="empty-col">Nenhuma OS aqui</div>';
+          col.innerHTML = html;
+          list.forEach(function (o) {
+            var card = document.createElement("button");
+            card.type = "button";
+            card.className = "card";
+            var tot = totalOS(o);
+            card.innerHTML =
+              '<span class="top"><span class="num">OS nº ' + o.num + '</span>' + (tot > 0 ? '<span class="val">' + money(tot) + "</span>" : "") + "</span>" +
+              '<span class="dev">' + esc(deviceLabel(o)) + "</span>" +
+              '<span class="who">' + esc(o.cliente) + " · entrada " + fmtDate(d(o.entrada)) + "</span>" +
+              '<span class="def">' + esc(o.defeito) + "</span>" +
+              (o.recusaMotivo ? '<span class="recusa">Orçamento recusado: ' + esc(o.recusaMotivo) + "</span>" : "") +
+              (idx < 5 ? '<span class="next">Avançar para ' + STATUSES[idx + 1] + " →</span>" : "") +
+              '<span class="client-link">🔗 Link do cliente</span>';
+            card.addEventListener("click", function () { openDetail(o.id); });
+            var next = card.querySelector(".next");
+            if (next) {
+              next.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                advanceOrder(o, idx + 1, true);
+              });
+            }
+            card.querySelector(".client-link").addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              copyText(clientURL(o));
+              openClientView(o.num);
+            });
+            col.appendChild(card);
+          });
+          board.appendChild(col);
+        });
+        document.getElementById("tab-count").textContent = orders.length;
+      }
+
+      /* Avanço de etapa com as regras do fluxo:
+         - para Entregue: sempre abre a tela de fechamento pedindo a forma de pagamento;
+         - para Em Reparo (ou além) sem orçamento aprovado: bloqueia e explica. */
+      function advanceOrder(o, target, fromCard) {
+        if (target === 5) {
+          deliverForId = o.id;
+          openDetail(o.id);
+          return;
+        }
+        if (target >= 3 && !o.aprovado) {
+          flashNotice = "Para avançar para “" + STATUSES[target] + "”, o orçamento precisa estar aprovado pelo cliente. Enquanto estiver em “Aguardando Aprovação”, use os botões Aprovar ou Reprovar orçamento abaixo.";
+          openDetail(o.id);
+          return;
+        }
+        if (target === 2 && o.recusaMotivo) o.recusaMotivo = null; /* orçamento reenviado */
+        o.status = target;
+        renderAll();
+        if (fromCard && openId === o.id) renderDetail();
+      }
+
+      /* ============ Fotos (pré-visualização) ============ */
+      function photoTile(src, label) {
+        if (src) return '<div class="photo-slot"><img src="' + src + '" alt="Foto do equipamento: ' + esc(label || "") + '" /></div>';
+        var icons = {
+          "Console": '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.5" cy="14" r=".6" fill="currentColor"/>',
+          "Notebook": '<rect x="4" y="5" width="16" height="10" rx="1"/><path d="M2 19h20l-1.5-4h-17z"/>',
+          "Celular": '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+          "PC": '<rect x="5" y="3" width="14" height="18" rx="1.5"/><circle cx="12" cy="10" r="3.2"/><path d="M10 17.5h4"/>',
+          "Controle": '<rect x="2" y="7" width="20" height="11" rx="5"/><circle cx="8" cy="12.5" r="1.8"/><circle cx="16.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.5" cy="14" r=".6" fill="currentColor"/>'
+        };
+        var path = icons[label] || icons["Console"];
+        return '<div class="photo-slot" role="img" aria-label="Foto de entrada: ' + esc(label || "equipamento") + '" style="display:flex;align-items:center;justify-content:center;color:var(--muted);">' +
+          '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">' + path + "</svg></div>";
+      }
+      function photosHTML(o) {
+        if (!o.fotos.length) return '<p style="color:var(--muted);font-weight:600;margin:.2rem 0;">Nenhuma foto anexada nesta OS.</p>';
+        return '<div class="photos">' + o.fotos.map(function (f) {
+          return typeof f === "string" && (f.indexOf("data:") === 0 || f.indexOf("blob:") === 0) ? photoTile(f, o.tipo) : photoTile(null, f);
+        }).join("") + "</div>";
+      }
+
+      /* ============ Detalhe / acompanhamento da OS ============ */
+      var overlay = document.getElementById("overlay");
+      var sheet = document.getElementById("sheet");
+      function findOrder(id) { return orders.filter(function (o) { return o.id === id; })[0]; }
+
+      function whatsLink(o) {
+        var msg = "Olá, " + o.cliente.split(" ")[0] + "! Aqui é da GameFix. Sua OS nº " + o.num +
+          " (" + deviceLabel(o) + ") está: " + STATUSES[o.status] + "." +
+          (o.status === 2 ? " O orçamento é de " + money(totalOS(o)) + ". Qualquer dúvida, é só responder por aqui." : "") +
+          (o.status === 4 ? " Seu aparelho está pronto para retirada!" : "") +
+          (o.status === 5 && o.pagamento ? " Obrigado pela confiança! A garantia do serviço vai até " + fmtDate(addDays(d(o.pagamento.data), 90)) + "." : "");
+        return "https://wa.me/" + o.whats + "?text=" + encodeURIComponent(msg);
+      }
+
+      function openDetail(id) {
+        if (expired) return;
+        openId = id;
+        clientNumOpen = null;
+        editingOS = false;
+        editDraft = null;
+        pendingDelete = false;
+        if (deliverForId !== id) deliverForId = null;
+        pendingRevertTarget = null;
+        renderDetail();
+        overlay.classList.add("open");
+        document.body.classList.add("locked");
+      }
+      function closeDetail() {
+        openId = null;
+        clientNumOpen = null;
+        editingOS = false;
+        editDraft = null;
+        pendingDelete = false;
+        deliverForId = null;
+        pendingRevertTarget = null;
+        overlay.classList.remove("open");
+        if (!expired) document.body.classList.remove("locked");
+      }
+      overlay.addEventListener("click", function (ev) { if (ev.target === overlay) closeDetail(); });
+
+      function renderDetail() {
+        var o = findOrder(openId);
+        if (!o) { closeDetail(); return; }
+        var tot = totalOS(o);
+        var pecas = o.orcamento.filter(function (i) { return i.tipo === "Peça"; }).reduce(function (s, i) { return s + i.valor; }, 0);
+        var mao = tot - pecas;
+        var html = "";
+        html += '<div class="sheet-head"><div><h2 id="d-title">OS nº ' + o.num + '</h2><div class="dev">' + esc(deviceLabel(o)) + '</div></div>' +
+          '<button class="close-x" type="button" id="d-close" aria-label="Fechar">✕</button></div>';
+        html += '<p style="margin:.7rem 0 0;"><span class="status-pill"><span class="sdot ' + STATUS_CLASS[o.status] + '"></span>' + STATUSES[o.status] + "</span></p>";
+
+        if (flashNotice) {
+          html += '<div class="alert-box alert-warn" role="alert">' + esc(flashNotice) + "</div>";
+          flashNotice = "";
+        }
+        if (o.recusaMotivo) {
+          html += '<div class="alert-box alert-danger" role="alert">Orçamento recusado: ' + esc(o.recusaMotivo) + "<br><span style='font-weight:600;'>Edite o orçamento abaixo e reenvie para uma nova aprovação.</span></div>";
+        }
+        if (pendingRevertTarget !== null && o.status === 5) {
+          html += '<div class="confirm-box" role="alert">Atenção: esta OS já foi <strong>entregue e paga</strong>' +
+            (o.pagamento ? " (" + money(o.pagamento.valor) + " via " + esc(o.pagamento.metodo) + ")" : "") +
+            '. Voltar para “' + STATUSES[pendingRevertTarget] + '” não apaga o pagamento nem a garantia — eles ficam registrados na OS.' +
+            '<div class="row"><button type="button" class="btn danger" id="rv-confirm">Sim, voltar para ' + STATUSES[pendingRevertTarget] + '</button>' +
+            '<button type="button" class="btn" id="rv-cancel">Cancelar</button></div></div>';
+        }
+
+        if (editingOS && editDraft) {
+          html += editFormHTML(o);
+          sheet.innerHTML = html;
+          document.getElementById("d-close").addEventListener("click", closeDetail);
+          wireEditForm(o);
+          return;
+        }
+
+        html += "<h3>Cliente</h3><dl class='kv'>" +
+          "<dt>Nome</dt><dd>" + esc(o.cliente) + "</dd>" +
+          "<dt>WhatsApp</dt><dd>" + esc(maskWhats(o.whats)) + "</dd>" +
+          "<dt>Entrada</dt><dd>" + fmtDate(d(o.entrada)) + "</dd></dl>";
+
+        html += "<h3>Equipamento</h3><dl class='kv'>" +
+          "<dt>Tipo</dt><dd>" + esc(o.tipo) + "</dd>" +
+          (o.modelo ? "<dt>Marca/modelo</dt><dd>" + esc(o.modelo) + "</dd>" : "") +
+          (o.serie ? "<dt>Série/IMEI</dt><dd>" + esc(o.serie) + "</dd>" : "") +
+          "<dt>Defeito</dt><dd>" + esc(o.defeito) + "</dd></dl>";
+
+        html += "<h3>Checklist de entrada</h3>";
+        html += o.checklist.length
+          ? '<div class="chips">' + o.checklist.map(function (c) { return '<span class="chip static on">' + esc(c) + "</span>"; }).join("") + "</div>"
+          : '<p style="color:var(--muted);font-weight:600;margin:.2rem 0;">Nenhum item marcado na entrada.</p>';
+
+        html += "<h3>Fotos de entrada</h3>" + photosHTML(o);
+
+        html += "<h3>Andamento — toque em uma etapa para mover a OS</h3><div class='steps'>";
+        STATUSES.forEach(function (st, i) {
+          var isDone = i === 2 ? (o.aprovado && o.status > 2) : (i < o.status);
+          var cls = isDone ? "done" : (i === o.status ? "now" : "");
+          var tag = isDone ? "concluído" : (i === o.status ? "etapa atual" : "");
+          html += '<button type="button" class="step ' + cls + '" data-step="' + i + '"><span class="sdot ' + STATUS_CLASS[i] + '"></span>' + st + (tag ? '<span class="tag">' + tag + "</span>" : "") + "</button>";
+        });
+        html += "</div>";
+
+        html += "<h3>Orçamento</h3>";
+        if (o.orcamento.length) {
+          html += '<table class="budget"><thead><tr><th>Item</th><th>Tipo</th><th class="v">Valor</th><th></th></tr></thead><tbody>';
+          o.orcamento.forEach(function (item, i) {
+            html += "<tr><td>" + esc(item.desc) + "</td><td>" + item.tipo + '</td><td class="v">' + money(item.valor) + "</td><td>" +
+              (o.status === 5 ? "" : '<button type="button" class="rm-item" data-rm="' + i + '" aria-label="Remover item">✕</button>') + "</td></tr>";
+          });
+          html += "</tbody><tfoot>" +
+            '<tr><td colspan="2">Peças</td><td class="v">' + money(pecas) + "</td><td></td></tr>" +
+            '<tr><td colspan="2">Mão de obra</td><td class="v">' + money(mao) + "</td><td></td></tr>" +
+            '<tr><td colspan="2">Total</td><td class="v">' + money(tot) + "</td><td></td></tr></tfoot></table>";
+        } else {
+          html += '<p style="color:var(--muted);font-weight:600;margin:.2rem 0;">Orçamento ainda não lançado. Adicione as peças e a mão de obra abaixo.</p>';
+        }
+        if (o.status === 5) {
+          html += '<p style="color:var(--muted);font-weight:600;margin:.7rem 0 0;">OS entregue: os valores do orçamento estão bloqueados. Para corrigir dados de contato ou do equipamento, use o botão “Editar OS” abaixo.</p>';
+        } else {
+          html += '<div class="add-item">' +
+            '<input id="ai-desc" type="text" placeholder="Descrição (ex.: Tela nova)" aria-label="Descrição do item" />' +
+            '<select id="ai-tipo" aria-label="Tipo do item"><option>Peça</option><option>Mão de obra</option></select>' +
+            '<input id="ai-valor" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Valor R$" aria-label="Valor do item" />' +
+            '<button type="button" class="btn" id="ai-add">Adicionar</button></div>' +
+            '<p class="field-err" id="ai-err" role="alert"></p>';
+        }
+
+        if (o.status === 2) {
+          html += '<div class="detail-actions"><button type="button" class="btn primary big" id="d-approve">Aprovar Orçamento</button>' +
+            '<p style="margin:0;color:var(--muted);font-weight:600;font-size:.9rem;text-align:center;">É este botão que o cliente toca no link de acompanhamento. Ao aprovar, a OS avança para Em Reparo.</p></div>';
+          html += "<h3>Cliente recusou o orçamento?</h3>" +
+            '<div class="field"><label for="rp-motivo">Motivo da recusa</label>' +
+            '<input id="rp-motivo" type="text" placeholder="Ex.: cliente achou caro, vai pensar melhor" /></div>' +
+            '<p class="field-err" id="rp-err" role="alert"></p>' +
+            '<div class="detail-actions"><button type="button" class="btn danger big" id="d-reject">Reprovar orçamento</button>' +
+            '<p style="margin:0;color:var(--muted);font-weight:600;font-size:.9rem;text-align:center;">A recusa e o motivo ficam registrados, e a OS volta para Em Análise para renegociar.</p></div>';
+        }
+
+        var showDeliver = o.status !== 5 && (o.status === 4 || deliverForId === o.id);
+        if (showDeliver) {
+          var selMetodo = o.pagamento ? o.pagamento.metodo : "Pix";
+          html += "<h3>Fechamento — confirme a forma de pagamento</h3>";
+          if (o.pagamento) {
+            html += '<div class="pay-box" style="margin-bottom:.7rem;">Pagamento já registrado: ' + money(o.pagamento.valor) + " via " + esc(o.pagamento.metodo) + " em " + fmtDate(d(o.pagamento.data)) + ". Ao confirmar a entrega de novo, esse pagamento será reutilizado — você pode trocar a forma abaixo.</div>";
+          }
+          html += '<div class="field"><label for="pay-metodo">Forma de pagamento</label>' +
+            '<select id="pay-metodo">' +
+            ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito"].map(function (m) {
+              return "<option" + (m === selMetodo ? " selected" : "") + ">" + m + "</option>";
+            }).join("") + "</select></div>" +
+            '<div class="detail-actions"><button type="button" class="btn primary big" id="d-deliver">Confirmar entrega — ' + money(o.pagamento ? o.pagamento.valor : tot) + "</button></div>";
+        }
+
+        if (o.pagamento && o.status !== 5) {
+          var garR = addDays(d(o.pagamento.data), 90);
+          html += "<h3>Pagamento registrado</h3>" +
+            '<div class="pay-box">Pago ' + money(o.pagamento.valor) + " via " + esc(o.pagamento.metodo) + " em " + fmtDate(d(o.pagamento.data)) + " — OS voltou para " + STATUSES[o.status] + ".</div>" +
+            '<div class="warranty-box" style="margin-top:.6rem;">Garantia de 90 dias: válida até <strong>' + fmtDate(garR) + "</strong>.</div>";
+        }
+
+        if (o.status === 5 && o.pagamento) {
+          var gar = addDays(d(o.pagamento.data), 90);
+          html += "<h3>Fechamento</h3>" +
+            '<div class="pay-box">Pago ' + money(o.pagamento.valor) + " via " + esc(o.pagamento.metodo) + " em " + fmtDate(d(o.pagamento.data)) + ".</div>" +
+            '<div class="warranty-box" style="margin-top:.6rem;">Garantia de 90 dias: válida até <strong>' + fmtDate(gar) + "</strong>.</div>";
+        }
+
+        html += '<div class="detail-actions">' +
+          '<button type="button" class="btn big" id="d-edit">Editar OS</button>' +
+          '<button type="button" class="btn big" id="d-client-link">🔗 Link do cliente</button>' +
+          '<button type="button" class="btn big" id="d-print">Baixar via da OS</button>' +
+          '<a class="btn whats big" target="_blank" rel="noopener" href="' + whatsLink(o) + '">Avisar no WhatsApp</a></div>';
+
+        html += '<div class="danger-zone"><h3>Zona de perigo</h3>' +
+          '<p style="margin:0 0 .7rem;color:var(--muted);font-weight:600;">Excluir apaga esta OS e as fotos dela desta demonstração. Não dá para desfazer.</p>' +
+          '<button type="button" class="btn danger" id="d-delete">Excluir OS</button>';
+        if (pendingDelete) {
+          html += '<div class="confirm-box" role="alert">Tem certeza que quer excluir a <strong>OS nº ' + o.num + '</strong> de <strong>' + esc(o.cliente) + '</strong>? As fotos de entrada dela também serão apagadas.' +
+            '<div class="row"><button type="button" class="btn danger" id="del-confirm">Sim, excluir a OS nº ' + o.num + '</button>' +
+            '<button type="button" class="btn" id="del-cancel">Cancelar</button></div></div>';
+        }
+        html += "</div>";
+
+        sheet.innerHTML = html;
+
+        document.getElementById("d-close").addEventListener("click", closeDetail);
+        var rvConfirm = document.getElementById("rv-confirm");
+        if (rvConfirm) rvConfirm.addEventListener("click", function () {
+          var target = pendingRevertTarget;
+          pendingRevertTarget = null;
+          if (target !== null) o.status = target; /* pagamento e garantia são mantidos */
+          renderAll();
+          renderDetail();
+        });
+        var rvCancel = document.getElementById("rv-cancel");
+        if (rvCancel) rvCancel.addEventListener("click", function () { pendingRevertTarget = null; renderDetail(); });
+        sheet.querySelectorAll("[data-step]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var target = +b.getAttribute("data-step");
+            if (target === o.status) return;
+            if (o.status === 5) { pendingRevertTarget = target; renderDetail(); return; }
+            if (target === 5) { deliverForId = o.id; renderDetail(); return; }
+            if (target >= 3 && !o.aprovado) {
+              flashNotice = "Para avançar para “" + STATUSES[target] + "”, o orçamento precisa estar aprovado pelo cliente. Enquanto estiver em “Aguardando Aprovação”, use os botões Aprovar ou Reprovar orçamento abaixo.";
+              renderDetail();
+              return;
+            }
+            if (target === 2 && o.recusaMotivo) o.recusaMotivo = null; /* orçamento reenviado */
+            o.status = target;
+            renderAll();
+            renderDetail();
+          });
+        });
+        sheet.querySelectorAll("[data-rm]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            o.orcamento.splice(+b.getAttribute("data-rm"), 1);
+            renderAll();
+            renderDetail();
+          });
+        });
+        var addBtn = document.getElementById("ai-add");
+        if (addBtn) addBtn.addEventListener("click", function () {
+          var desc = document.getElementById("ai-desc").value.trim();
+          var valor = parseFloat(document.getElementById("ai-valor").value.replace(",", "."));
+          var errEl = document.getElementById("ai-err");
+          function showErr(msg) { if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; } }
+          if (!desc) { showErr("Informe a descrição do item."); return; }
+          if (isNaN(valor) || valor <= 0) { showErr("Informe um valor maior que zero."); return; }
+          if (errEl) errEl.style.display = "none";
+          o.orcamento.push({ desc: desc, tipo: document.getElementById("ai-tipo").value, valor: valor });
+          renderAll();
+          renderDetail();
+        });
+        var edBtn = document.getElementById("d-edit");
+        if (edBtn) edBtn.addEventListener("click", function () {
+          editDraft = {
+            cliente: o.cliente, whats: o.whats, tipo: o.tipo,
+            modelo: o.modelo || "", serie: o.serie || "", defeito: o.defeito,
+            checklist: o.checklist.slice(),
+            items: o.orcamento.map(function (i) { return { desc: i.desc, tipo: i.tipo, valor: i.valor }; })
+          };
+          editingOS = true;
+          pendingDelete = false;
+          renderDetail();
+        });
+        var clBtn = document.getElementById("d-client-link");
+        if (clBtn) clBtn.addEventListener("click", function () {
+          copyText(clientURL(o));
+          openClientView(o.num);
+        });
+        var prBtn = document.getElementById("d-print");
+        if (prBtn) prBtn.addEventListener("click", function () { printOrder(o); });
+        var dlBtn = document.getElementById("d-delete");
+        if (dlBtn) dlBtn.addEventListener("click", function () { pendingDelete = true; renderDetail(); });
+        var dlCancel = document.getElementById("del-cancel");
+        if (dlCancel) dlCancel.addEventListener("click", function () { pendingDelete = false; renderDetail(); });
+        var dlConfirm = document.getElementById("del-confirm");
+        if (dlConfirm) dlConfirm.addEventListener("click", function () {
+          orders = orders.filter(function (x) { return x.id !== o.id; });
+          pendingDelete = false;
+          closeDetail();
+          renderAll();
+        });
+        var ap = document.getElementById("d-approve");
+        if (ap) ap.addEventListener("click", function () {
+          o.aprovado = true;
+          o.recusaMotivo = null;
+          o.status = 3;
+          renderAll();
+          renderDetail();
+        });
+        var rj = document.getElementById("d-reject");
+        if (rj) rj.addEventListener("click", function () {
+          var motivo = document.getElementById("rp-motivo").value.trim();
+          var errEl = document.getElementById("rp-err");
+          if (!motivo) {
+            if (errEl) { errEl.textContent = "Informe o motivo da recusa para registrar a reprovação."; errEl.style.display = "block"; }
+            return;
+          }
+          o.aprovado = false;
+          o.recusaMotivo = motivo;
+          o.status = 1;
+          renderAll();
+          renderDetail();
+        });
+        var del = document.getElementById("d-deliver");
+        if (del) del.addEventListener("click", function () {
+          var metodo = document.getElementById("pay-metodo").value;
+          if (o.pagamento) {
+            o.pagamento.metodo = metodo; /* reutiliza valor e data já registrados */
+          } else {
+            o.pagamento = { metodo: metodo, valor: totalOS(o), data: todayISO() };
+          }
+          o.status = 5;
+          deliverForId = null;
+          renderAll();
+          renderDetail();
+        });
+      }
+      function maskWhats(digits) {
+        var n = String(digits).replace(/\D/g, "");
+        if (n.indexOf("55") === 0) n = n.slice(2);
+        if (n.length === 11) return "(" + n.slice(0, 2) + ") " + n.slice(2, 7) + "-" + n.slice(7);
+        if (n.length === 10) return "(" + n.slice(0, 2) + ") " + n.slice(2, 6) + "-" + n.slice(6);
+        return digits;
+      }
+      function todayISO() {
+        var t = new Date();
+        return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+      }
+
+      /* ============ Editar OS depois de aberta ============ */
+      var TIPOS_EQUIP = ["Console", "Notebook", "PC / Computador", "Celular", "Monitor", "Outro"];
+      function editFormHTML(o) {
+        var locked = o.status === 5;
+        var dr = editDraft;
+        var tipos = TIPOS_EQUIP.slice();
+        if (tipos.indexOf(dr.tipo) < 0) tipos.unshift(dr.tipo);
+        var h = "<h3>Editar dados da OS</h3>";
+        h += '<div class="grid2">' +
+          '<div class="field"><label for="ed-nome">Nome do cliente *</label><input id="ed-nome" type="text" value="' + esc(dr.cliente) + '" /></div>' +
+          '<div class="field"><label for="ed-whats">WhatsApp do cliente *</label><input id="ed-whats" type="tel" value="' + esc(maskWhats(dr.whats)) + '" /></div>' +
+          '<div class="field"><label for="ed-tipo">Tipo de equipamento</label><select id="ed-tipo">' +
+            tipos.map(function (t) { return "<option" + (t === dr.tipo ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("") + "</select></div>" +
+          '<div class="field"><label for="ed-modelo">Marca / modelo</label><input id="ed-modelo" type="text" value="' + esc(dr.modelo) + '" /></div>' +
+          '<div class="field"><label for="ed-serie">Número de série / IMEI</label><input id="ed-serie" type="text" value="' + esc(dr.serie) + '" /></div>' +
+          '<div class="field"><label for="ed-defeito">Defeito relatado *</label><input id="ed-defeito" type="text" value="' + esc(dr.defeito) + '" /></div></div>';
+        h += '<fieldset><legend>Checklist de entrada</legend><div class="chips" id="ed-checklist">' +
+          CHECK_ITEMS.map(function (c) {
+            return '<button type="button" class="chip" data-check="' + esc(c) + '" aria-pressed="' + (dr.checklist.indexOf(c) >= 0 ? "true" : "false") + '">' + esc(c) + "</button>";
+          }).join("") + "</div></fieldset>";
+        h += "<h3>Itens do orçamento</h3>";
+        if (locked) {
+          h += '<div class="alert-box alert-info">OS entregue: os valores do orçamento estão bloqueados. Você ainda pode corrigir os dados de contato e do equipamento — pagamento, garantia e o histórico de aprovação não são alterados.</div>';
+        }
+        h += '<div class="edit-items">';
+        dr.items.forEach(function (it, i) {
+          var dis = locked ? " disabled" : "";
+          h += '<div class="edit-item">' +
+            '<input id="ed-desc-' + i + '" type="text" placeholder="Descrição do item" aria-label="Descrição do item ' + (i + 1) + '" value="' + esc(it.desc) + '"' + dis + " />" +
+            '<select id="ed-tipo-' + i + '" aria-label="Tipo do item ' + (i + 1) + '"' + dis + '><option' + (it.tipo === "Peça" ? " selected" : "") + '>Peça</option><option' + (it.tipo === "Mão de obra" ? " selected" : "") + '>Mão de obra</option></select>' +
+            '<input id="ed-valor-' + i + '" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Valor R$" aria-label="Valor do item ' + (i + 1) + '" value="' + (it.valor === "" || it.valor == null ? "" : it.valor) + '"' + dis + " />" +
+            (locked ? "" : '<button type="button" class="rm-item" data-ed-rm="' + i + '" aria-label="Remover item ' + (i + 1) + '">✕</button>') +
+            "</div>";
+        });
+        h += "</div>";
+        if (!locked) h += '<div style="margin-top:.7rem;"><button type="button" class="btn" id="ed-add-item">+ Adicionar item</button></div>';
+        h += '<p class="field-err" id="ed-err" role="alert"></p>';
+        h += '<div class="detail-actions"><button type="button" class="btn primary big" id="ed-save">Salvar alterações</button>' +
+          '<button type="button" class="btn big" id="ed-cancel">Cancelar</button></div>';
+        return h;
+      }
+      function collectEditForm() {
+        if (!editDraft) return;
+        function g(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+        editDraft.cliente = g("ed-nome");
+        editDraft.whats = g("ed-whats");
+        editDraft.tipo = g("ed-tipo") || editDraft.tipo;
+        editDraft.modelo = g("ed-modelo");
+        editDraft.serie = g("ed-serie");
+        editDraft.defeito = g("ed-defeito");
+        editDraft.items = editDraft.items.map(function (it, i) {
+          return {
+            desc: g("ed-desc-" + i),
+            tipo: g("ed-tipo-" + i) || it.tipo,
+            valor: parseFloat(String(g("ed-valor-" + i)).replace(",", "."))
+          };
+        });
+      }
+      function wireEditForm(o) {
+        var locked = o.status === 5;
+        sheet.querySelectorAll("[data-check]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var item = b.getAttribute("data-check");
+            var on = b.getAttribute("aria-pressed") === "true";
+            b.setAttribute("aria-pressed", on ? "false" : "true");
+            var ix = editDraft.checklist.indexOf(item);
+            if (on && ix >= 0) editDraft.checklist.splice(ix, 1);
+            if (!on && ix < 0) editDraft.checklist.push(item);
+          });
+        });
+        sheet.querySelectorAll("[data-ed-rm]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            collectEditForm();
+            editDraft.items.splice(+b.getAttribute("data-ed-rm"), 1);
+            renderDetail();
+          });
+        });
+        var addItem = document.getElementById("ed-add-item");
+        if (addItem) addItem.addEventListener("click", function () {
+          collectEditForm();
+          editDraft.items.push({ desc: "", tipo: "Peça", valor: "" });
+          renderDetail();
+        });
+        document.getElementById("ed-cancel").addEventListener("click", function () {
+          editingOS = false;
+          editDraft = null;
+          renderDetail();
+        });
+        document.getElementById("ed-save").addEventListener("click", function () {
+          collectEditForm();
+          var errEl = document.getElementById("ed-err");
+          function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.style.display = "block"; } }
+          var whatsDigits = editDraft.whats.replace(/\D/g, "");
+          if (!editDraft.cliente.trim()) { fail("Informe o nome do cliente."); return; }
+          if (whatsDigits.length < 10 || whatsDigits.length > 13) { fail("Informe o WhatsApp com DDD."); return; }
+          if (!editDraft.defeito.trim()) { fail("Descreva o defeito relatado."); return; }
+          if (!locked) {
+            for (var i = 0; i < editDraft.items.length; i++) {
+              var it = editDraft.items[i];
+              if (!it.desc.trim()) { fail("Informe a descrição de todos os itens do orçamento (ou remova o item vazio)."); return; }
+              if (isNaN(it.valor) || it.valor <= 0) { fail("Todos os itens do orçamento precisam de um valor maior que zero."); return; }
+            }
+          }
+          o.cliente = editDraft.cliente.trim();
+          o.whats = whatsDigits.indexOf("55") === 0 ? whatsDigits : "55" + whatsDigits;
+          o.tipo = editDraft.tipo;
+          o.modelo = editDraft.modelo.trim();
+          o.serie = editDraft.serie.trim();
+          o.defeito = editDraft.defeito.trim();
+          o.checklist = editDraft.checklist.slice();
+          if (!locked) {
+            o.orcamento = editDraft.items.map(function (it2) { return { desc: it2.desc.trim(), tipo: it2.tipo, valor: it2.valor }; });
+          }
+          /* pagamento, garantia, aprovado e recusaMotivo ficam como estão */
+          editingOS = false;
+          editDraft = null;
+          renderAll();
+          renderDetail();
+        });
+      }
+
+      /* ============ Link de acompanhamento do cliente ============ */
+      function copyText(text) {
+        function fallback() {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          } catch (e) {}
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {}, fallback);
+        } else { fallback(); }
+      }
+      /* Endereço público fixo desta demonstração (onde o link do cliente é
+         aberto de verdade). Não usa o endereço da página atual: dentro do
+         Muse esse endereço é interno e não serve para o cliente. */
+      var PUBLIC_DEMO_URL = "https://wankietheimyes1-debug.github.io/metal-tec/demo-os/";
+      function clientURL(o) {
+        return PUBLIC_DEMO_URL + "#os-" + o.num;
+      }
+      function openClientView(num) {
+        if (expired) return;
+        var o = orders.filter(function (x) { return x.num === num; })[0];
+        if (!o) return;
+        openId = null;
+        clientNumOpen = num;
+        editingOS = false;
+        editDraft = null;
+        pendingDelete = false;
+        deliverForId = null;
+        pendingRevertTarget = null;
+        renderClientDetail(o);
+        overlay.classList.add("open");
+        document.body.classList.add("locked");
+      }
+      function renderClientDetail(o) {
+        var tot = totalOS(o);
+        var html = "";
+        html += '<div class="sheet-head"><div><h2 id="d-title">Acompanhamento da OS nº ' + o.num + '</h2><div class="dev">' + esc(deviceLabel(o)) + '</div></div>' +
+          '<button class="close-x" type="button" id="d-close" aria-label="Fechar">✕</button></div>';
+        html += '<p style="margin:.7rem 0 0;"><span class="status-pill"><span class="sdot ' + STATUS_CLASS[o.status] + '"></span>' + STATUSES[o.status] + "</span></p>";
+        html += '<p style="color:var(--muted);font-weight:600;line-height:1.55;">Olá, ' + esc(o.cliente.split(" ")[0]) + "! Aqui você acompanha o reparo do seu aparelho na GameFix, vê as fotos de entrada e o orçamento.</p>";
+
+        html += "<h3>Andamento do reparo</h3><div class='steps'>";
+        STATUSES.forEach(function (st, i) {
+          var isDone = i === 2 ? (o.aprovado && o.status > 2) : (i < o.status);
+          var cls = isDone ? "done" : (i === o.status ? "now" : "");
+          var tag = isDone ? "concluído" : (i === o.status ? "etapa atual" : "");
+          html += '<div class="step ' + cls + '"><span class="sdot ' + STATUS_CLASS[i] + '"></span>' + st + (tag ? '<span class="tag">' + tag + "</span>" : "") + "</div>";
+        });
+        html += "</div>";
+
+        html += "<h3>Fotos de entrada</h3>" + photosHTML(o);
+
+        html += "<h3>Orçamento</h3>";
+        if (o.orcamento.length) {
+          html += '<table class="budget"><thead><tr><th>Item</th><th>Tipo</th><th class="v">Valor</th></tr></thead><tbody>';
+          o.orcamento.forEach(function (item) {
+            html += "<tr><td>" + esc(item.desc) + "</td><td>" + item.tipo + '</td><td class="v">' + money(item.valor) + "</td></tr>";
+          });
+          html += '</tbody><tfoot><tr><td colspan="2">Total</td><td class="v">' + money(tot) + "</td></tr></tfoot></table>";
+        } else {
+          html += '<p style="color:var(--muted);font-weight:600;margin:.2rem 0;">O orçamento ainda está sendo preparado. Assim que ficar pronto, ele aparece aqui para a sua aprovação.</p>';
+        }
+
+        if (o.status === 2 && !o.aprovado && o.orcamento.length) {
+          html += '<div class="detail-actions"><button type="button" class="btn primary big" id="c-approve">Aprovar Orçamento — ' + money(tot) + "</button>" +
+            '<p style="margin:0;color:var(--muted);font-weight:600;font-size:.9rem;text-align:center;">Ao aprovar, você autoriza o início do reparo. Se tiver alguma dúvida, fale com a assistência antes de aprovar.</p></div>';
+        }
+        if (o.aprovado && o.status >= 3) {
+          html += '<div class="alert-box alert-info" role="status">Orçamento aprovado. O reparo está em andamento.</div>';
+        }
+        if (o.recusaMotivo) {
+          html += '<div class="alert-box alert-danger" role="status">Este orçamento foi recusado: ' + esc(o.recusaMotivo) + ". A assistência vai preparar uma nova proposta.</div>";
+        }
+        if (o.pagamento) {
+          var garC = addDays(d(o.pagamento.data), 90);
+          html += "<h3>Pagamento e garantia</h3>" +
+            '<div class="pay-box">Pago ' + money(o.pagamento.valor) + " via " + esc(o.pagamento.metodo) + " em " + fmtDate(d(o.pagamento.data)) + ".</div>" +
+            '<div class="warranty-box" style="margin-top:.6rem;">Garantia de 90 dias: válida até <strong>' + fmtDate(garC) + "</strong>.</div>";
+        }
+
+        sheet.innerHTML = html;
+        document.getElementById("d-close").addEventListener("click", closeDetail);
+        var cap = document.getElementById("c-approve");
+        if (cap) cap.addEventListener("click", function () {
+          o.aprovado = true;
+          o.recusaMotivo = null;
+          o.status = 3;
+          renderAll();
+          renderClientDetail(o);
+        });
+      }
+
+      /* ============ Imprimir via da OS ============ */
+      function printOrder(o) {
+        var tot = totalOS(o);
+        var row = function (k, v) {
+          return '<tr><td style="padding:5px 10px 5px 0;color:#555;font-weight:bold;white-space:nowrap;vertical-align:top;">' + k + '</td><td style="padding:5px 0;">' + v + "</td></tr>";
+        };
+        var h = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;font-size:14px;line-height:1.5;">';
+        h += '<h1 style="font-size:20px;margin:0 0 2px;">GameFix — Ordem de Serviço nº ' + o.num + "</h1>";
+        h += '<p style="margin:0 0 14px;color:#555;">Assistência técnica de consoles, PCs e notebooks</p>';
+        h += '<table style="border-collapse:collapse;">' +
+          row("Cliente", esc(o.cliente)) +
+          row("WhatsApp", esc(maskWhats(o.whats))) +
+          row("Entrada", fmtDate(d(o.entrada))) +
+          row("Status", STATUSES[o.status]) +
+          row("Tipo", esc(o.tipo)) +
+          (o.modelo ? row("Marca/modelo", esc(o.modelo)) : "") +
+          (o.serie ? row("Série/IMEI", esc(o.serie)) : "") +
+          row("Defeito relatado", esc(o.defeito)) +
+          "</table>";
+        h += '<p style="margin:14px 0 0;"><strong>Checklist de entrada:</strong> ' + (o.checklist.length ? esc(o.checklist.join(", ")) : "nenhum item marcado") + "</p>";
+        if (o.fotos.length) {
+          h += '<p style="margin:10px 0 4px;"><strong>Fotos de entrada:</strong></p><div>' + o.fotos.map(function (f) {
+            if (typeof f === "string" && f.indexOf("data:") === 0) return '<img src="' + f + '" alt="Foto de entrada do equipamento" style="width:120px;height:120px;object-fit:cover;margin:0 8px 8px 0;border:1px solid #bbb;" />';
+            return '<span style="display:inline-block;border:1px solid #bbb;padding:28px 12px;margin:0 8px 8px 0;color:#555;">Foto: ' + esc(f) + "</span>";
+          }).join("") + "</div>";
+        }
+        h += '<h2 style="font-size:16px;margin:16px 0 6px;">Orçamento</h2>';
+        if (o.orcamento.length) {
+          h += '<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;border-bottom:1px solid #999;padding:4px 6px 4px 0;">Item</th><th style="text-align:left;border-bottom:1px solid #999;padding:4px 6px;">Tipo</th><th style="text-align:right;border-bottom:1px solid #999;padding:4px 0;">Valor</th></tr></thead><tbody>';
+          o.orcamento.forEach(function (item) {
+            h += "<tr><td style='padding:4px 6px 4px 0;border-bottom:1px solid #ddd;'>" + esc(item.desc) + "</td><td style='padding:4px 6px;border-bottom:1px solid #ddd;'>" + item.tipo + "</td><td style='padding:4px 0;border-bottom:1px solid #ddd;text-align:right;'>" + money(item.valor) + "</td></tr>";
+          });
+          h += '</tbody><tfoot><tr><td colspan="2" style="padding:6px 6px 0 0;font-weight:bold;">Total</td><td style="padding:6px 0 0;text-align:right;font-weight:bold;">' + money(tot) + "</td></tr></tfoot></table>";
+        } else {
+          h += '<p style="margin:0;color:#555;">Orçamento ainda não lançado.</p>';
+        }
+        if (o.aprovado) h += '<p style="margin:12px 0 0;">Orçamento <strong>aprovado</strong> pelo cliente.</p>';
+        if (o.recusaMotivo) h += '<p style="margin:12px 0 0;">Orçamento recusado: ' + esc(o.recusaMotivo) + "</p>";
+        if (o.pagamento) {
+          h += '<p style="margin:12px 0 0;"><strong>Pagamento:</strong> ' + money(o.pagamento.valor) + " via " + esc(o.pagamento.metodo) + " em " + fmtDate(d(o.pagamento.data)) + ".</p>";
+          h += '<p style="margin:4px 0 0;"><strong>Garantia de 90 dias:</strong> válida até ' + fmtDate(addDays(d(o.pagamento.data), 90)) + ".</p>";
+        }
+        h += "</div>";
+        /* A via é entregue como arquivo HTML para baixar e imprimir de onde
+           a pessoa quiser (a impressão direta não funciona dentro do Muse). */
+        var doc = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" />' +
+          "<title>OS nº " + o.num + " — via do cliente</title></head><body>" + h + "</body></html>";
+        var blob = new Blob([doc], { type: "text/html;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "OS-" + o.num + "-via.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+
+      /* ============ Exportar CSV (lista exibida no painel) ============ */
+      function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+      function exportCSV() {
+        var list = filteredOrders();
+        var lines = [["OS", "Cliente", "WhatsApp", "Aparelho", "Defeito", "Status", "Valor", "Pagamento", "Garantia até"].map(csvCell).join(";")];
+        list.forEach(function (o) {
+          lines.push([
+            o.num, o.cliente, maskWhats(o.whats), deviceLabel(o), o.defeito, STATUSES[o.status],
+            money(totalOS(o)),
+            o.pagamento ? o.pagamento.metodo + " — " + money(o.pagamento.valor) + " em " + fmtDate(d(o.pagamento.data)) : "",
+            o.pagamento ? fmtDate(addDays(d(o.pagamento.data), 90)) : ""
+          ].map(csvCell).join(";"));
+        });
+        var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "ordens-de-servico.csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      }
+
+      /* ============ Financeiro ============ */
+      function renderFinance() {
+        var entregues = orders.filter(function (o) { return o.status === 5 && o.pagamento; });
+        var recebido = entregues.reduce(function (s, o) { return s + o.pagamento.valor; }, 0);
+        var areceber = orders.filter(function (o) { return o.status < 5; }).reduce(function (s, o) { return s + totalOS(o); }, 0);
+        document.getElementById("fin-recebido").textContent = money(recebido);
+        document.getElementById("fin-areceber").textContent = money(areceber);
+        document.getElementById("fin-entregues").textContent = entregues.length;
+        var formas = {};
+        entregues.forEach(function (o) { formas[o.pagamento.metodo] = (formas[o.pagamento.metodo] || 0) + o.pagamento.valor; });
+        var keys = Object.keys(formas);
+        document.getElementById("fin-por-forma").innerHTML = keys.length
+          ? keys.map(function (k) { return '<div class="fin-row"><span>' + esc(k) + '</span><span class="v">' + money(formas[k]) + "</span></div>"; }).join("")
+          : '<p style="color:var(--muted);font-weight:600;">Nenhum recebimento ainda.</p>';
+        document.getElementById("fin-ultimas").innerHTML = entregues.length
+          ? entregues.map(function (o) {
+              return '<div class="fin-row"><span>OS nº ' + o.num + " — " + esc(deviceLabel(o)) + " (" + esc(o.pagamento.metodo) + ")</span>" +
+                '<span class="v">' + money(o.pagamento.valor) + "</span></div>";
+            }).join("")
+          : '<p style="color:var(--muted);font-weight:600;">Nenhuma entrega ainda.</p>';
+      }
+
+      /* ============ Nova OS ============ */
+      var checklistEl = document.getElementById("checklist");
+      var selectedChecks = {};
+      CHECK_ITEMS.forEach(function (item) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.textContent = item;
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", function () {
+          var on = b.getAttribute("aria-pressed") === "true";
+          b.setAttribute("aria-pressed", on ? "false" : "true");
+          selectedChecks[item] = !on;
+        });
+        checklistEl.appendChild(b);
+      });
+
+      var newPhotos = []; // data URLs comprimidas (sobrevivem ao recarregamento)
+      var photosBox = document.getElementById("new-photos");
+      var fileInput = document.getElementById("in-fotos");
+      function fileToDataURL(file, cb) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          var max = 900;
+          var w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+          var scale = Math.min(1, max / Math.max(w, h));
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          var ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          var data = null;
+          try { data = canvas.toDataURL("image/jpeg", 0.72); } catch (e) { data = null; }
+          cb(data);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
+        img.src = url;
+      }
+      fileInput.addEventListener("change", function () {
+        var files = Array.prototype.slice.call(fileInput.files || []);
+        fileInput.value = "";
+        files.forEach(function (f) {
+          if (f.type.indexOf("image/") !== 0) return;
+          fileToDataURL(f, function (data) {
+            if (!data || newPhotos.length >= 3) return;
+            newPhotos.push(data);
+            renderNewPhotos();
+          });
+        });
+      });
+      function renderNewPhotos() {
+        photosBox.querySelectorAll(".photo-slot").forEach(function (el) { el.remove(); });
+        var addLabel = photosBox.querySelector(".add-photo");
+        newPhotos.forEach(function (src, i) {
+          var slot = document.createElement("div");
+          slot.className = "photo-slot";
+          slot.innerHTML = '<img src="' + src + '" alt="Foto ' + (i + 1) + ' do equipamento" /><button type="button" class="rm" aria-label="Remover foto ' + (i + 1) + '">✕</button>';
+          slot.querySelector(".rm").addEventListener("click", function () {
+            if (newPhotos[i] && newPhotos[i].indexOf("blob:") === 0) URL.revokeObjectURL(newPhotos[i]);
+            newPhotos.splice(i, 1);
+            renderNewPhotos();
+          });
+          photosBox.insertBefore(slot, addLabel);
+        });
+        addLabel.style.display = newPhotos.length >= 3 ? "none" : "flex";
+      }
+
+      document.getElementById("form-os").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        if (expired) return;
+        var nome = document.getElementById("in-nome").value.trim();
+        var whatsRaw = document.getElementById("in-whats").value.replace(/\D/g, "");
+        var defeito = document.getElementById("in-defeito").value.trim();
+        var ok = true;
+        document.getElementById("f-nome").classList.toggle("invalid", !nome); if (!nome) ok = false;
+        var whatsOk = whatsRaw.length >= 10 && whatsRaw.length <= 13;
+        document.getElementById("f-whats").classList.toggle("invalid", !whatsOk); if (!whatsOk) ok = false;
+        document.getElementById("err-defeito").style.display = defeito ? "none" : "block"; if (!defeito) ok = false;
+        if (!ok) return;
+        var whats = whatsRaw.indexOf("55") === 0 ? whatsRaw : "55" + whatsRaw;
+        var tipoSel = document.getElementById("in-tipo").value;
+        lastTipo = tipoSel;
+        var o = {
+          id: nextId++, num: nextNum++,
+          cliente: nome, whats: whats,
+          tipo: tipoSel,
+          modelo: document.getElementById("in-modelo").value.trim(),
+          serie: document.getElementById("in-serie").value.trim(),
+          defeito: defeito,
+          checklist: CHECK_ITEMS.filter(function (c) { return selectedChecks[c]; }),
+          fotos: newPhotos.slice(),
+          status: 0, entrada: todayISO(), orcamento: [],
+          aprovado: false, recusaMotivo: null
+        };
+        orders.unshift(o);
+        newPhotos = [];
+        renderNewPhotos();
+        ev.target.reset();
+        document.getElementById("in-tipo").value = lastTipo; /* mantém o Tipo na última opção escolhida */
+        selectedChecks = {};
+        checklistEl.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
+        var msg = document.getElementById("ok-msg");
+        msg.textContent = "OS nº " + o.num + " aberta para " + nome + " e já está na coluna Entrada do painel.";
+        msg.style.display = "block";
+        renderAll();
+        setTimeout(function () { msg.style.display = "none"; showView("view-board"); openDetail(o.id); }, 900);
+      });
+
+      /* ============ Limpar demonstração ============ */
+      var resetBtn = document.getElementById("btn-reset");
+      var resetArmed = false, resetTimer = null;
+      resetBtn.addEventListener("click", function () {
+        if (!resetArmed) {
+          resetArmed = true;
+          resetBtn.textContent = "Toque de novo para confirmar e apagar tudo";
+          resetBtn.classList.add("confirm");
+          resetTimer = setTimeout(function () {
+            resetArmed = false;
+            resetBtn.textContent = "Limpar demonstração";
+            resetBtn.classList.remove("confirm");
+          }, 4000);
+          return;
+        }
+        clearTimeout(resetTimer);
+        resetArmed = false;
+        resetBtn.textContent = "Limpar demonstração";
+        resetBtn.classList.remove("confirm");
+        try { localStorage.removeItem(LS_STATE); } catch (e) {}
+        orders = seedData().map(ensureFields);
+        nextId = 8; nextNum = 1008;
+        lastTipo = "Console";
+        document.getElementById("in-tipo").value = "Console";
+        closeDetail();
+        renderAll();
+        showView("view-board");
+      });
+
+      /* ============ Copiar código Pix (tela de pagamento) ============ */
+      var pixDone = document.getElementById("pix-done");
+      document.getElementById("btn-copy-pix").addEventListener("click", function () {
+        function showOk() { pixDone.textContent = "Código copiado! Cole no app do seu banco para pagar."; }
+        function showFail() { pixDone.textContent = "Não deu para copiar automaticamente. Escaneie o QR Code com o app do seu banco para pagar."; }
+        function fallbackCopy() {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = PIX_PAYLOAD;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            var done = document.execCommand("copy");
+            document.body.removeChild(ta);
+            return !!done;
+          } catch (e) { return false; }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(PIX_PAYLOAD).then(showOk, function () { fallbackCopy() ? showOk() : showFail(); });
+        } else {
+          fallbackCopy() ? showOk() : showFail();
+        }
+      });
+
+      function renderAll() { saveState(); renderBoard(); }
+      /* Restaura o campo Tipo na última opção escolhida */
+      (function () {
+        var sel = document.getElementById("in-tipo");
+        var opts = Array.prototype.map.call(sel.options, function (op) { return op.value; });
+        if (opts.indexOf(lastTipo) >= 0) sel.value = lastTipo;
+        sel.addEventListener("change", function () { lastTipo = sel.value; saveState(); });
+      })();
+      renderAll();
+      /* Link de acompanhamento: #os-NUMERO abre direto a visão do cliente */
+      (function () {
+        var m = /#os-(\d+)/.exec(location.hash || "");
+        if (m) openClientView(+m[1]);
+      })();
+    </script>
+
+    <script>
+      "use strict";
+      /* ============ Instalar como aplicativo (PWA) ============
+         Bloco isolado: não interfere no gate de WhatsApp, no contador de
+         30 segundos, na tela de pagamento Pix nem em nenhuma função de OS.
+         A barra fica abaixo do gate (z 110) e da tela de pagamento (z 100)
+         na pilha visual, então nunca cobre essas telas. Sem suporte do
+         navegador ao evento de instalação, a barra simplesmente não aparece
+         (exceto a dica do iPhone). */
+      (function () {
+        /* Service worker: registrado só se o navegador suportar; qualquer
+           falha (arquivo ausente, contexto sem permissão) é ignorada em
+           silêncio e não afeta o restante da página. */
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", function () {
+            try {
+              var reg = navigator.serviceWorker.register("sw.js");
+              if (reg && typeof reg.catch === "function") reg.catch(function () {});
+            } catch (e) {}
+          });
+        }
+
+        var bar = document.getElementById("install-bar");
+        var btn = document.getElementById("btn-install");
+        var hint = document.getElementById("install-hint");
+        var closeBtn = document.getElementById("btn-install-close");
+        if (!bar || !btn || !hint || !closeBtn) return;
+
+        var deferredPrompt = null;
+        var dismissed = false;
+        var standalone = false;
+        try {
+          standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        } catch (e) {}
+
+        function showBar() {
+          if (dismissed || standalone) return;
+          bar.hidden = false;
+          document.body.classList.add("install-visible");
+        }
+        function hideBar() {
+          bar.hidden = true;
+          document.body.classList.remove("install-visible");
+        }
+
+        window.addEventListener("beforeinstallprompt", function (ev) {
+          ev.preventDefault();
+          deferredPrompt = ev;
+          btn.hidden = false;
+          showBar();
+        });
+
+        btn.addEventListener("click", function () {
+          if (!deferredPrompt) return;
+          var promptEvent = deferredPrompt;
+          deferredPrompt = null;
+          /* O método chamado aqui é o do próprio evento de instalação do
+             navegador (BeforeInstallPromptEvent): ele abre a caixa nativa
+             "Instalar aplicativo" do Chrome/Edge — não é um diálogo da
+             página (window.alert/confirm/prompt não são usados). */
+          var showInstallPrompt = promptEvent.prompt;
+          if (typeof showInstallPrompt !== "function") { hideBar(); return; }
+          try { showInstallPrompt.call(promptEvent); } catch (e) { hideBar(); return; }
+          if (promptEvent.userChoice && typeof promptEvent.userChoice.then === "function") {
+            promptEvent.userChoice.then(function () { hideBar(); }, function () { hideBar(); });
+          } else {
+            hideBar();
+          }
+        });
+
+        window.addEventListener("appinstalled", function () {
+          deferredPrompt = null;
+          hideBar();
+        });
+
+        closeBtn.addEventListener("click", function () {
+          dismissed = true;
+          hideBar();
+        });
+
+        /* iPhone/iPad: o Safari não dispara beforeinstallprompt, então a
+           barra mostra só a dica de instalação manual pelo Compartilhar. */
+        var ua = window.navigator.userAgent || "";
+        var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && window.navigator.maxTouchPoints > 1);
+        if (isIOS && !standalone) {
+          hint.textContent = "No iPhone: toque em Compartilhar > Adicionar à Tela de Início para criar o atalho do sistema.";
+          showBar();
+        }
+      })();
+    </script>
+  </body>
+</html>
